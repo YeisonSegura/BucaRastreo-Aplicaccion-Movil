@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "363413029335",
+    "project_id": "appbucaclinicos",
+    "storage_bucket": "appbucaclinicos.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:363413029335:android:a5bef8b0cc24ea442d0b92",
+        "android_client_info": {
+          "package_name": "com.example.proyectoappmovil"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXYSiXAp5X36MGohIzlQ7smFdQpuzpOWE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

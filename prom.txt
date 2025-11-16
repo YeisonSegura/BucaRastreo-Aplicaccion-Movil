@@ -1,0 +1,390 @@
+=====================================================
+DOCUMENTACIÓN DE ARCHIVOS - CARPETA LIB
+Sistema de Gestión de Pedidos
+=====================================================
+
+1. main.dart
+-----------
+PROPÓSITO:
+Punto de entrada de la aplicación Flutter. Configura la aplicación MaterialApp y define la pantalla inicial.
+
+FUNCIONALIDAD:
+- Inicializa la aplicación con runApp()
+- Configura el tema de la aplicación con colores personalizados
+- Establece LoginScreen como pantalla de inicio
+- Define la estructura base de la aplicación
+
+WIDGETS PRINCIPALES:
+- MyApp: Widget raíz que contiene MaterialApp
+
+
+2. constants.dart
+-----------------
+PROPÓSITO:
+Define constantes globales reutilizables en toda la aplicación, especialmente colores y estilos.
+
+FUNCIONALIDAD:
+- Centraliza la paleta de colores de la aplicación
+- Facilita el mantenimiento y consistencia visual
+- Permite cambios de tema desde un solo lugar
+
+CONSTANTES DEFINIDAS:
+- primaryColor: Color principal rojo (#C70039)
+- secondaryColor: Color de fondo gris claro (#F7F7F7)
+- successColor: Color verde para estados exitosos (#00C77D)
+- textColor: Color de texto principal (#333333)
+
+
+3. database.dart
+----------------
+PROPÓSITO:
+Simula una base de datos en memoria con arrays. Contiene los modelos de datos y métodos CRUD.
+
+FUNCIONALIDAD:
+- Define clases de modelo: Usuario, Pedido, Guia, HistorialGuia
+- Implementa patrón Singleton para acceso global
+- Proporciona métodos para autenticación y gestión de datos
+- Almacena datos precargados para pruebas
+
+CLASES PRINCIPALES:
+- Usuario: id, nombres, correo, numeroDocumento, ciudad, password, rol
+- Pedido: id, clienteId, vendedorId, linkPedido, linkFactura, guiaId, estado, fechaCreacion, codigoQR, entregaConfirmadaCliente
+- Guia: id, numeroGuia, transportadora, estadoActual, historial
+- HistorialGuia: fecha, estado, descripcion
+- Database: Singleton con métodos CRUD para todas las entidades
+
+MÉTODOS IMPORTANTES:
+- autenticar(): Valida credenciales de usuario
+- obtenerPedidosCliente(): Obtiene pedidos de un cliente específico
+- obtenerPedidosVendedor(): Obtiene pedidos asignados a un vendedor
+- obtenerTodosPedidos(): Obtiene todos los pedidos (para admin)
+- actualizarPedido(): Actualiza información de un pedido
+- crearGuia(): Crea una nueva guía de transportadora
+- actualizarGuia(): Actualiza información de una guía existente
+
+
+4. login.dart
+-------------
+PROPÓSITO:
+Pantalla de inicio de sesión y navegación principal con bottom navigation bar.
+
+FUNCIONALIDAD:
+- Permite autenticación de usuarios
+- Navega a pantalla de registro
+- Implementa MainNavigationScreen con navegación por pestañas
+- Diferencia navegación según rol (cliente/vendedor/admin)
+
+WIDGETS PRINCIPALES:
+- LoginScreen: Pantalla de login con formulario
+- MainNavigationScreen: Contenedor con BottomNavigationBar que varía según el rol del usuario
+
+ROL CLIENTE (3 pestañas):
+- Inicio (ClientHomeScreen)
+- Actividad (ActivitiesScreen)
+- Ajustes (SettingsScreen)
+
+ROL VENDEDOR (4 pestañas):
+- Gestión (SellerHomeScreen)
+- Crear Pedido (OrderCreationScreen)
+- Actividad (ActivitiesScreen)
+- Ajustes (SettingsScreen)
+
+ROL ADMIN (4 pestañas):
+- Gestión (AdminSellerHomeScreen)
+- Crear Pedido (OrderCreationScreen)
+- Ayuda (HelpScreen)
+- Ajustes (SettingsScreen)
+
+
+5. register.dart
+----------------
+PROPÓSITO:
+Pantalla de registro para nuevos usuarios.
+
+FUNCIONALIDAD:
+- Permite crear nuevos usuarios
+- Valida datos de entrada (nombre, email, documento, ciudad, contraseña)
+- Asigna automáticamente un vendedor al cliente
+- Guarda usuario en la base de datos
+
+CAMPOS DEL FORMULARIO:
+- Nombre completo
+- Correo electrónico
+- Número de documento
+- Ciudad
+- Contraseña
+
+
+6. 1pc.dart
+-----------
+PROPÓSITO:
+Pantalla principal del CLIENTE (ClientHomeScreen).
+
+FUNCIONALIDAD:
+- Muestra saludo personalizado al cliente
+- Botones de acción: "Realizar un pedido" y "Rastrear mi pedido"
+- Muestra historial de pedidos del cliente
+- Permite navegar a detalles de cada pedido
+- Muestra avatar del usuario sin rol (solo nombre)
+
+WIDGETS SECUNDARIOS:
+- _ActionButton: Botón grande de acción
+- _OrderTile: Tile de pedido con ID, estado y fecha
+
+
+7. 1pv.dart
+-----------
+PROPÓSITO:
+Pantalla principal del VENDEDOR (SellerHomeScreen).
+
+FUNCIONALIDAD:
+- Dashboard con resumen de pedidos asignados al vendedor
+- KPIs: Nuevos, En Proceso, En Camino, Entregados
+- Lista de pedidos activos (no entregados)
+- Permite crear nuevos pedidos
+- Permite actualizar estado de pedidos (solo lectura, no puede modificar)
+- Muestra avatar con rol de vendedor
+
+WIDGETS SECUNDARIOS:
+- _StatusCard: Tarjeta de resumen con contador
+- _SellerOrderTile: Tile de pedido con cliente y estado
+
+
+8. 1pa.dart
+-----------
+PROPÓSITO:
+Pantalla principal del ADMINISTRADOR (AdminSellerHomeScreen).
+
+FUNCIONALIDAD:
+- Dashboard con resumen de TODOS los pedidos del sistema
+- KPIs: Nuevos, En Proceso, En Camino, Entregados
+- Lista de pedidos activos (no entregados)
+- Permite crear nuevos pedidos
+- Permite actualizar estado de pedidos (con permisos completos)
+- Muestra avatar con rol de admin
+
+WIDGETS SECUNDARIOS:
+- _StatusCard: Tarjeta de resumen con contador
+- _AdminOrderTile: Tile de pedido con cliente y estado
+
+
+9. activities.dart
+------------------
+PROPÓSITO:
+Pantalla de notificaciones y actividad reciente para todos los roles.
+
+FUNCIONALIDAD:
+- Muestra notificaciones y actualizaciones de pedidos
+- Diferencia contenido según rol (cliente/vendedor/admin)
+- Lista de actividades con iconos y descripciones
+
+WIDGETS SECUNDARIOS:
+- _ActivityTile: Tile de notificación con título, descripción e ícono
+
+
+10. help.dart
+-------------
+PROPÓSITO:
+Centro de ayuda para usuarios (principalmente admin).
+
+FUNCIONALIDAD:
+- Sección de preguntas frecuentes (FAQ)
+- Soporte por correo y teléfono
+- Información de contacto
+
+WIDGETS SECUNDARIOS:
+- _FAQTile: Tile expandible de pregunta frecuente
+
+
+11. settings.dart
+-----------------
+PROPÓSITO:
+Pantalla de configuración y ajustes de la aplicación.
+
+FUNCIONALIDAD:
+- Información del perfil del usuario
+- Opciones de configuración (notificaciones, temas, idioma)
+- Botón de cerrar sesión
+
+WIDGETS SECUNDARIOS:
+- _SettingTile: Tile de opción de configuración
+
+
+12. order_creation.dart
+-----------------------
+PROPÓSITO:
+Pantalla para crear nuevos pedidos (admin y vendedor).
+
+FUNCIONALIDAD:
+- Formulario para crear pedidos
+- Selección de cliente
+- Ingreso de link del pedido
+- Validación de datos
+- Asignación automática de vendedor (si es admin quien crea)
+- Estado inicial: "Creado"
+
+CAMPOS DEL FORMULARIO:
+- Cliente (dropdown)
+- Link del pedido
+
+
+13. order_detail.dart
+---------------------
+PROPÓSITO:
+Pantalla de detalle completo de un pedido (para cliente).
+
+FUNCIONALIDAD:
+- Muestra información completa del pedido
+- Muestra estado actual y progreso
+- Muestra link del pedido (si existe)
+- Muestra factura en PDF de Drive (si existe)
+- Muestra información de guía de transportadora (si existe)
+- Muestra historial de seguimiento de la guía
+- Botón para confirmar entrega con QR (si está en estado "Entregado a Transportadora")
+- Indicador de entrega confirmada por cliente
+
+WIDGETS SECUNDARIOS:
+- _StatusProgressIndicator: Indicador visual de progreso del pedido
+- _InfoCard: Tarjeta de información
+- _TrackingHistoryTile: Tile de historial de seguimiento
+
+
+14. status_update.dart
+----------------------
+PROPÓSITO:
+Pantalla de actualización de estado de pedidos (SOLO ADMIN).
+
+FUNCIONALIDAD:
+- Muestra información del pedido
+- Permite cambiar el estado del pedido (solo admin)
+- Ingreso de link de factura PDF
+- Ingreso de código QR para confirmación
+- Selección de transportadora
+- Ingreso de número de guía
+- Validación de permisos (solo admin puede modificar)
+- Progresión de estados solo hacia adelante, no permite retroceder
+
+ESTADOS DEL PEDIDO (en orden):
+1. Creado
+2. Confirmado
+3. Facturado
+4. Entregado a Transportadora (se asigna guía y transportadora)
+5. Entregado (confirmado por cliente con QR)
+6. Cancelado (disponible desde cualquier estado)
+
+REGLAS DE NEGOCIO:
+- Solo admin puede cambiar estados
+- No se puede retroceder en estados
+- Si está en "Facturado", solo puede avanzar a "Entregado a Transportadora" o "Cancelado"
+- Al llegar a "Entregado a Transportadora" se debe asignar número de guía y transportadora
+- Estado "Entregado" requiere confirmación del cliente mediante QR
+
+TRANSPORTADORAS DISPONIBLES:
+- Servientrega
+- Interrapidísimo
+- Copetran
+- Coordinadora
+- TCC
+- Otros
+
+
+15. qr_confirmation.dart
+------------------------
+PROPÓSITO:
+Pantalla de confirmación de entrega mediante escaneo de código QR (simulado).
+
+FUNCIONALIDAD:
+- Simula el escaneo de código QR
+- Valida que el código QR ingresado coincida con el asignado al pedido
+- Cambia el estado del pedido a "Entregado"
+- Marca entregaConfirmadaCliente como true
+- Muestra confirmación visual de entrega exitosa
+
+FLUJO:
+1. Cliente ingresa código QR
+2. Sistema valida el código
+3. Si es correcto, actualiza estado a "Entregado" y marca confirmación
+4. Muestra mensaje de éxito
+
+
+16. user_avatar.dart
+--------------------
+PROPÓSITO:
+Widget reutilizable para mostrar avatar de usuario con iniciales y rol.
+
+FUNCIONALIDAD:
+- Muestra círculo con iniciales del usuario
+- Color diferente según rol
+- Muestra badge con el rol (excepto para clientes)
+- Componente reutilizable en toda la aplicación
+
+CONFIGURACIÓN POR ROL:
+- Admin: Color rojo (primaryColor), ícono admin_panel_settings
+- Vendedor: Color azul, ícono business_center
+- Cliente: Color verde (successColor), ícono person, NO muestra badge de rol
+
+PARÁMETROS:
+- usuario: Objeto Usuario
+- mostrarRol: bool (false para clientes, true para admin/vendedor)
+
+
+=====================================================
+FLUJO GENERAL DE LA APLICACIÓN
+=====================================================
+
+1. INICIO DE SESIÓN
+   - Usuario ingresa email y contraseña en LoginScreen
+   - Sistema valida credenciales contra database.dart
+   - Redirige a MainNavigationScreen con rol correspondiente
+
+2. CREACIÓN DE PEDIDO (Admin/Vendedor)
+   - Desde 1pa.dart o 1pv.dart, clic en botón "+"
+   - Navega a OrderCreationScreen
+   - Selecciona cliente e ingresa link
+   - Pedido se crea con estado "Creado"
+
+3. ACTUALIZACIÓN DE PEDIDO (Admin)
+   - Admin accede a StatusUpdateScreen desde pedido activo
+   - Actualiza estado progresivamente: Creado → Confirmado → Facturado → Entregado a Transportadora → Entregado
+   - Ingresa link de factura
+   - Genera código QR
+   - Al llegar a "Entregado a Transportadora", asigna número de guía y transportadora
+
+4. SEGUIMIENTO (Cliente)
+   - Cliente ve sus pedidos en ClientHomeScreen (1pc.dart)
+   - Clic en pedido para ver OrderDetailScreen
+   - Ve estado actual, factura, guía y historial de seguimiento
+
+5. CONFIRMACIÓN DE ENTREGA (Cliente)
+   - Cuando pedido está en "Entregado a Transportadora"
+   - Cliente ve botón de "Confirmar Entrega con QR"
+   - Navega a QRConfirmationScreen
+   - Ingresa código QR
+   - Sistema valida y marca pedido como "Entregado" con entregaConfirmadaCliente = true
+
+=====================================================
+PERMISOS Y ROLES
+=====================================================
+
+CLIENTE:
+- Ver sus propios pedidos
+- Ver detalles y seguimiento
+- Confirmar entrega con QR
+- NO puede crear ni modificar pedidos
+
+VENDEDOR:
+- Ver pedidos asignados a él
+- Crear nuevos pedidos
+- Ver estado de pedidos (solo lectura)
+- NO puede modificar estados
+
+ADMINISTRADOR:
+- Ver TODOS los pedidos del sistema
+- Crear nuevos pedidos
+- Modificar estados de pedidos
+- Asignar guías y transportadoras
+- Control total del sistema
+
+=====================================================
+FIN DE LA DOCUMENTACIÓN
+=====================================================
