@@ -609,25 +609,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: checkpoints.asMap().entries.map((entry) {
-              final index = entry.key;
-              final checkpoint = entry.value;
-              final isLast = index == checkpoints.length - 1;
+          const SizedBox(height: 16),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: checkpoints.asMap().entries.map((entry) {
+                final index = entry.key;
+                final checkpoint = entry.value;
+                final isLast = index == checkpoints.length - 1;
 
-              return Expanded(
-                child: Row(
+                return Row(
                   children: [
                     // Columna del checkpoint
-                    Expanded(
+                    SizedBox(
+                      width: 70,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Círculo
+                          // Círculo más pequeño
                           Container(
-                            width: 40,
-                            height: 40,
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
                               color: checkpoint.isActive ? primaryColor : Colors.grey[300],
                               shape: BoxShape.circle,
@@ -635,20 +637,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             child: Icon(
                               checkpoint.isActive ? Icons.check : Icons.circle,
                               color: Colors.white,
-                              size: 20,
+                              size: 18,
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          // Texto del estado
+                          const SizedBox(height: 6),
+                          // Texto del estado (más pequeño y compacto)
                           Text(
                             checkpoint.name,
                             textAlign: TextAlign.center,
-                            maxLines: 2,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 8,
                               fontWeight: checkpoint.isActive ? FontWeight.w600 : FontWeight.normal,
                               color: checkpoint.isActive ? textColor : Colors.grey[600],
+                              height: 1.2,
                             ),
                           ),
                         ],
@@ -657,15 +660,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     // Línea conectora (solo si no es el último)
                     if (!isLast)
                       Container(
-                        width: 30,
+                        width: 20,
                         height: 2,
-                        margin: const EdgeInsets.only(bottom: 45),
+                        margin: const EdgeInsets.only(bottom: 30),
                         color: checkpoint.isActive ? primaryColor : Colors.grey[300],
                       ),
                   ],
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ],
       ),

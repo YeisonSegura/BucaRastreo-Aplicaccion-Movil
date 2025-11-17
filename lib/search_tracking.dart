@@ -19,6 +19,7 @@ class SearchTrackingScreen extends StatefulWidget {
 
 class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
   final TextEditingController _guiaController = TextEditingController();
+  final FocusNode _guiaFocusNode = FocusNode();
   final _formKey = GlobalKey<FormState>();
   bool _isSearching = false;
   String? _errorMessage;
@@ -34,21 +35,21 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
       'nombre': 'Copetran',
       'icon': Icons.local_shipping,
       'color': Colors.blue,
-      'formatoEjemplo': '123456789',
+      'formatoEjemplo': '82524xx',
     },
     {
       'id': 'transmoralar',
       'nombre': 'Transmoralar',
       'icon': Icons.airport_shuttle,
       'color': Colors.green,
-      'formatoEjemplo': '987654321',
+      'formatoEjemplo': '11001045xx',
     },
     {
       'id': 'cootransmagdalena',
       'nombre': 'Cootrans Magdalena',
       'icon': Icons.commute,
       'color': Colors.orange,
-      'formatoEjemplo': 'RBPR-1723793',
+      'formatoEjemplo': 'RBPR-17237xx',
     },
   ];
 
@@ -76,7 +77,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
 
     final guia = value.trim();
 
-    // Validaciones específicas por transportadora
+    // Validación por transportadora (comportamiento anterior solicitado)
     if (_transportadoraSeleccionada == 'cootransmagdalena') {
       // Formato: RBPR-1723793 (letras, guion, números)
       final regexCootrans = RegExp(r'^[A-Z]+-\d+$', caseSensitive: false);
@@ -84,7 +85,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
         return 'Formato inválido. Ejemplo: RBPR-1723793';
       }
     } else {
-      // Para Copetran y Transmoralar: solo números
+      // Para Copetran, Transmoralar y otras: solo números
       if (!RegExp(r'^\d+$').hasMatch(guia)) {
         return 'Solo se permiten números para esta transportadora';
       }
@@ -124,7 +125,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
         );
       }
     } else {
-      // Si no existe, buscar en la API directamente con la transportadora seleccionada
+      //El TextFormField determina el tipo de teclado (numérico o de texto) al momento de construirse, basado en el valor de _transportadoraSeleccionada. Si no existe, buscar en la API directamente con la transportadora seleccionada
       if (mounted) {
         setState(() {
           _isSearching = false;
@@ -146,8 +147,13 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     // 🆕 Obtener formato de ejemplo según transportadora seleccionada
-    final formatoEjemplo = _transportadoras
-        .firstWhere((t) => t['id'] == _transportadoraSeleccionada)['formatoEjemplo'];
+    final transportadoraActual = _transportadoras.firstWhere(
+      (t) => t['id'] == _transportadoraSeleccionada,
+      orElse: () => _transportadoras.first,
+    );
+    final formatoEjemplo = transportadoraActual['formatoEjemplo'] as String;
+    // Restaurar comportamiento: solo esta id usa teclado alfanumérico
+    final esCootrans = _transportadoraSeleccionada == 'cootransmagdalena';
 
     return Scaffold(
       appBar: AppBar(
@@ -188,7 +194,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Mostrar último pedido si existe
+                // Mostrar último pedido si existe keyboardType
                 if (_ultimoPedido != null) ...[
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -310,11 +316,20 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                       final isSelected = _transportadoraSeleccionada == transportadora['id'];
                       return InkWell(
                         onTap: () {
+                          // Si el campo estaba enfocado, lo recordamos para reabrir el teclado
+                          final wasFocused = _guiaFocusNode.hasFocus;
                           setState(() {
                             _transportadoraSeleccionada = transportadora['id'];
                             _guiaController.clear(); // 🆕 Limpiar campo al cambiar
                             _errorMessage = null;
                           });
+                          // Forzar actualización del teclado: perder foco y (si estaba enfocado) volver a pedir foco
+                          _guiaFocusNode.unfocus();
+                          if (wasFocused) {
+                            Future.delayed(const Duration(milliseconds: 120), () {
+                              if (mounted) FocusScope.of(context).requestFocus(_guiaFocusNode);
+                            });
+                          }
                         },
                         child: Container(
                           padding: const EdgeInsets.all(16),
@@ -330,6 +345,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                             ),
                           ),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(
                                 transportadora['icon'] as IconData,
@@ -387,13 +403,12 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _guiaController,
-                  // 🆕 Permitir letras, números y guiones para Cootransmagdalena
-                  keyboardType: _transportadoraSeleccionada == 'cootransmagdalena'
-                      ? TextInputType.text
-                      : TextInputType.number,
-                  textCapitalization: _transportadoraSeleccionada == 'cootransmagdalena'
-                      ? TextCapitalization.characters
-                      : TextCapitalization.none,
+                  focusNode: _guiaFocusNode,
+                  // Teclado por transportadora: numérico para la mayoría, alfanumérico para Cootrans
+                  keyboardType: esCootrans ? TextInputType.text : TextInputType.number,
+                  textCapitalization: esCootrans ? TextCapitalization.characters : TextCapitalization.none,
+                  enableSuggestions: false,
+                  autocorrect: false,
                   decoration: InputDecoration(
                     labelText: 'Número de guía o factura',
                     hintText: formatoEjemplo, // 🆕 Mostrar ejemplo dinámico
@@ -480,6 +495,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
   @override
   void dispose() {
     _guiaController.dispose();
+    _guiaFocusNode.dispose();
     super.dispose();
   }
 }
