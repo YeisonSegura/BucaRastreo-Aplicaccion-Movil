@@ -22,7 +22,7 @@ class ClientActivitiesScreen extends StatefulWidget {
 }
 
 class _ClientActivitiesScreenState extends State<ClientActivitiesScreen> {
-  static const String backendUrl = 'http://10.10.1.243:3000';
+  static const String backendUrl = 'https://trasnportadoras.onrender.com';
 
   bool _isLoading = true;
   final List<NotificacionPedido> _notificaciones = [];

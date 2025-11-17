@@ -4,11 +4,11 @@ import 'models.dart';
 import 'auth_service.dart';
 
 // ============================================================================
-// SERVICIO API PARA TODAS LAS LLAMADAS AL BACKEND
+// SERVICIO API COMPLETO - SINCRONIZADO CON BACKEND
 // ============================================================================
 
 class ApiService {
-  static const String baseUrl = 'http://10.10.1.243:3000';
+  static const String baseUrl = 'https://trasnportadoras.onrender.com';
 
   // Singleton
   static final ApiService _instance = ApiService._internal();
@@ -41,25 +41,29 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
+        
+        // ✅ CORREGIDO: Validar estructura de respuesta
+        if (responseData['success'] != true) {
+          print('⚠️ Backend no devolvió success: true');
+          return [];
+        }
+
         final List<dynamic> data = responseData['pedidos'] ?? [];
         print('📦 Datos de pedidos recibidos: ${data.length} pedidos');
 
-        // Parsear cada pedido con manejo de errores
         List<Pedido> pedidos = [];
         for (var i = 0; i < data.length; i++) {
           try {
-            print('Parseando pedido $i: ${data[i]}');
             final pedido = Pedido.fromJson(data[i]);
             pedidos.add(pedido);
-            print('✅ Pedido $i parseado correctamente');
           } catch (e) {
             print('❌ Error al parsear pedido $i: $e');
-            print('Datos del pedido que falló: ${data[i]}');
           }
         }
         return pedidos;
       } else {
-        throw Exception('Error al obtener pedidos: ${response.statusCode}');
+        print('❌ Error HTTP ${response.statusCode}: ${response.body}');
+        return [];
       }
     } catch (e) {
       print('Error en obtenerPedidos: $e');
@@ -78,14 +82,11 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        // El backend devuelve { success: true, pedido: {...}, estados: [...] }
         if (data['success'] == true && data['pedido'] != null) {
           return Pedido.fromJson(data['pedido']);
         }
-        return null;
-      } else {
-        return null;
       }
+      return null;
     } catch (e) {
       print('Error en obtenerPedidoPorId: $e');
       return null;
@@ -114,11 +115,13 @@ class ApiService {
 
       if (response.statusCode == 201) {
         final data = json.decode(response.body);
-        return data['pedido_id'];
-      } else {
-        print('Error al crear pedido: ${response.body}');
-        return null;
+        // ✅ CORREGIDO: Validar success y existencia de pedido_id
+        if (data['success'] == true && data['pedido_id'] != null) {
+          return data['pedido_id'] as int;
+        }
       }
+      print('Error al crear pedido: ${response.body}');
+      return null;
     } catch (e) {
       print('Error en crearPedido: $e');
       return null;
@@ -153,10 +156,58 @@ class ApiService {
         body: json.encode(body),
       );
 
-      return response.statusCode == 200;
+      // ✅ CORREGIDO: Validar el body de la respuesta
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
     } catch (e) {
       print('Error en actualizarEstadoPedido: $e');
       return false;
+    }
+  }
+
+  // ============================================================================
+  // CÓDIGOS QR
+  // ============================================================================
+
+  // ✅ NUEVO: Listar todos los códigos QR
+  Future<List<dynamic>> obtenerCodigosQR() async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/qr'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['codigos'] ?? [];
+      }
+      return [];
+    } catch (e) {
+      print('Error en obtenerCodigosQR: $e');
+      return [];
+    }
+  }
+
+  // ✅ NUEVO: Obtener QR por código
+  Future<Map<String, dynamic>?> obtenerQRPorCodigo(String codigo) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/qr/codigo/$codigo'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body);
+      }
+      return null;
+    } catch (e) {
+      print('Error en obtenerQRPorCodigo: $e');
+      return null;
     }
   }
 
@@ -172,9 +223,8 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return json.decode(response.body);
-      } else {
-        return null;
       }
+      return null;
     } catch (e) {
       print('Error en validarQR: $e');
       return null;
@@ -196,12 +246,125 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return Usuario.fromJson(json.decode(response.body));
-      } else {
-        return null;
       }
+      return null;
     } catch (e) {
       print('Error en obtenerUsuarioPorId: $e');
       return null;
+    }
+  }
+
+  // ✅ NUEVO: Crear usuario
+  Future<int?> crearUsuario({
+    required String nombre,
+    required String email,
+    required String password,
+    required String rol,
+    String? telefono,
+    String? direccion,
+    int? vendedorId,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.post(
+        Uri.parse('$baseUrl/api/usuarios'),
+        headers: headers,
+        body: json.encode({
+          'nombre': nombre,
+          'email': email,
+          'password': password,
+          'rol': rol,
+          'telefono': telefono,
+          'direccion': direccion,
+          'vendedor_id': vendedorId,
+        }),
+      );
+
+      if (response.statusCode == 201) {
+        final data = json.decode(response.body);
+        if (data['success'] == true) {
+          return data['usuario_id'];
+        }
+      }
+      return null;
+    } catch (e) {
+      print('Error en crearUsuario: $e');
+      return null;
+    }
+  }
+
+  // ✅ NUEVO: Actualizar usuario
+  Future<bool> actualizarUsuario({
+    required int id,
+    String? nombre,
+    String? email,
+    String? telefono,
+    String? direccion,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final body = <String, dynamic>{};
+      
+      if (nombre != null) body['nombre'] = nombre;
+      if (email != null) body['email'] = email;
+      if (telefono != null) body['telefono'] = telefono;
+      if (direccion != null) body['direccion'] = direccion;
+
+      final response = await http.put(
+        Uri.parse('$baseUrl/api/usuarios/$id'),
+        headers: headers,
+        body: json.encode(body),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      print('Error en actualizarUsuario: $e');
+      return false;
+    }
+  }
+
+  // ✅ NUEVO: Eliminar usuario (soft delete)
+  Future<bool> eliminarUsuario(int id) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.delete(
+        Uri.parse('$baseUrl/api/usuarios/$id'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      print('Error en eliminarUsuario: $e');
+      return false;
+    }
+  }
+
+  // ✅ NUEVO: Listar vendedores
+  Future<List<Usuario>> obtenerVendedores() async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/usuarios/vendedores/lista'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final List<dynamic> vendedores = data['vendedores'] ?? [];
+        return vendedores.map((json) => Usuario.fromJson(json)).toList();
+      }
+      return [];
+    } catch (e) {
+      print('Error en obtenerVendedores: $e');
+      return [];
     }
   }
 
@@ -210,16 +373,15 @@ class ApiService {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('$baseUrl/api/vendedores/$vendedorId/clientes'),
+        Uri.parse('$baseUrl/api/usuarios/vendedores/$vendedorId/clientes'),
         headers: headers,
       );
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         return data.map((json) => Usuario.fromJson(json)).toList();
-      } else {
-        return [];
       }
+      return [];
     } catch (e) {
       print('Error en obtenerClientesVendedor: $e');
       return [];
@@ -244,6 +406,59 @@ class ApiService {
   }
 
   // ============================================================================
+  // ESTADOS DE PEDIDO
+  // ============================================================================
+
+  // ✅ NUEVO: Obtener estados de un pedido
+  Future<List<dynamic>> obtenerEstadosPedido(int pedidoId) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/estados-pedido/pedido/$pedidoId'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['estados'] ?? [];
+      }
+      return [];
+    } catch (e) {
+      print('Error en obtenerEstadosPedido: $e');
+      return [];
+    }
+  }
+
+  // ✅ NUEVO: Crear estado de pedido manualmente
+  Future<bool> crearEstadoPedido({
+    required int pedidoId,
+    required String estado,
+    String? comentarios,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.post(
+        Uri.parse('$baseUrl/api/estados-pedido'),
+        headers: headers,
+        body: json.encode({
+          'pedido_id': pedidoId,
+          'estado': estado,
+          'comentarios': comentarios,
+        }),
+      );
+
+      if (response.statusCode == 201) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      print('Error en crearEstadoPedido: $e');
+      return false;
+    }
+  }
+
+  // ============================================================================
   // NOTIFICACIONES
   // ============================================================================
 
@@ -252,15 +467,15 @@ class ApiService {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('$baseUrl/api/notificaciones/$usuarioId'),
+        Uri.parse('$baseUrl/api/notificaciones/usuario/$usuarioId'),
         headers: headers,
       );
 
       if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        return [];
+        final data = json.decode(response.body);
+        return data['notificaciones'] ?? [];
       }
+      return [];
     } catch (e) {
       print('Error en obtenerNotificaciones: $e');
       return [];
@@ -283,24 +498,171 @@ class ApiService {
     }
   }
 
+  // ✅ NUEVO: Marcar todas las notificaciones como leídas
+  Future<bool> marcarTodasNotificacionesLeidas(int usuarioId) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.put(
+        Uri.parse('$baseUrl/api/notificaciones/usuario/$usuarioId/marcar-todas-leidas'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      print('Error en marcarTodasNotificacionesLeidas: $e');
+      return false;
+    }
+  }
+
+  // ✅ NUEVO: Eliminar notificación
+  Future<bool> eliminarNotificacion(int notificacionId) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.delete(
+        Uri.parse('$baseUrl/api/notificaciones/$notificacionId'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      print('Error en eliminarNotificacion: $e');
+      return false;
+    }
+  }
+
+  // ✅ NUEVO: Eliminar notificaciones leídas
+  Future<bool> eliminarNotificacionesLeidas(int usuarioId) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.delete(
+        Uri.parse('$baseUrl/api/notificaciones/usuario/$usuarioId/eliminar-leidas'),
+        headers: headers,
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['success'] == true;
+      }
+      return false;
+    } catch (e) {
+      print('Error en eliminarNotificacionesLeidas: $e');
+      return false;
+    }
+  }
+
   // ============================================================================
   // RASTREO
   // ============================================================================
 
-  // Rastrear guía
-  Future<Map<String, dynamic>?> rastrearGuia(String numeroGuia) async {
+  // ✅ CORREGIDO: Rastrear guía con POST (más confiable)
+  Future<Map<String, dynamic>?> rastrearGuia(
+    String numeroGuia, {
+    String transportadora = 'copetran', // Por defecto Copetran
+  }) async {
     try {
+      print('🔍 Rastreando guía: $numeroGuia con transportadora: $transportadora');
+      
+      // Usar POST con transportadora incluida
+      final response = await http.post(
+        Uri.parse('$baseUrl/api/rastrear-guia'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'numeroGuia': numeroGuia,
+          'transportadora': transportadora, // 🆕 Incluir transportadora
+        }),
+      ).timeout(
+        const Duration(seconds: 25),
+        onTimeout: () {
+          throw Exception('Tiempo de espera agotado');
+        },
+      );
+
+      print('📥 Respuesta del servidor: ${response.statusCode}');
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        print('✅ Datos recibidos exitosamente');
+        return data;
+      } else if (response.statusCode == 404) {
+        print('⚠️ Guía no encontrada');
+        return {
+          'success': false,
+          'error': 'No se encontraron datos para esta guía',
+        };
+      } else {
+        print('❌ Error del servidor: ${response.statusCode}');
+        final errorData = json.decode(response.body);
+        return {
+          'success': false,
+          'error': errorData['error'] ?? 'Error al consultar la guía',
+        };
+      }
+    } catch (e) {
+      print('❌ Error en rastrearGuia: $e');
+      return {
+        'success': false,
+        'error': 'Error de conexión: ${e.toString()}',
+      };
+    }
+  }
+
+  // ============================================================================
+  // TRANSPORTADORAS
+  // ============================================================================
+
+  // ✅ NUEVO: Listar transportadoras
+  Future<List<dynamic>> obtenerTransportadoras() async {
+    try {
+      final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('$baseUrl/api/rastrear-guia/$numeroGuia'),
+        Uri.parse('$baseUrl/api/transportadoras'),
+        headers: headers,
       );
 
       if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        return null;
+        final data = json.decode(response.body);
+        return data['transportadoras'] ?? [];
       }
+      return [];
     } catch (e) {
-      print('Error en rastrearGuia: $e');
+      print('Error en obtenerTransportadoras: $e');
+      return [];
+    }
+  }
+
+  // ✅ NUEVO: Crear transportadora
+  Future<int?> crearTransportadora({
+    required String nombre,
+    String? urlRastreo,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http.post(
+        Uri.parse('$baseUrl/api/transportadoras'),
+        headers: headers,
+        body: json.encode({
+          'nombre': nombre,
+          'url_rastreo': urlRastreo,
+        }),
+      );
+
+      if (response.statusCode == 201) {
+        final data = json.decode(response.body);
+        if (data['success'] == true) {
+          return data['transportadora_id'];
+        }
+      }
+      return null;
+    } catch (e) {
+      print('Error en crearTransportadora: $e');
       return null;
     }
   }
@@ -320,9 +682,8 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return json.decode(response.body);
-      } else {
-        return null;
       }
+      return null;
     } catch (e) {
       print('Error en obtenerEstadisticasAdmin: $e');
       return null;
@@ -340,9 +701,8 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return json.decode(response.body);
-      } else {
-        return null;
       }
+      return null;
     } catch (e) {
       print('Error en obtenerEstadisticasVendedor: $e');
       return null;

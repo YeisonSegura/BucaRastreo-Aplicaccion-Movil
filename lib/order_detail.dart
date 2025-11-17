@@ -12,16 +12,19 @@ import 'app_localizations.dart';
 
 // ==========================================
 // PANTALLA DE DETALLE DEL PEDIDO INTEGRADA
+// Con soporte para múltiples transportadoras
 // ==========================================
 
 class OrderDetailScreen extends StatefulWidget {
-  final int? pedidoId; // ID del pedido si existe en el array
-  final String? numeroGuia; // Número de guía para consulta directa
-  final bool esConsultaDirecta; // Si es una consulta directa a la API
+  final int? pedidoId;
+  final String? numeroGuia;
+  final String? transportadora;
+  final bool esConsultaDirecta;
 
   const OrderDetailScreen({
     this.pedidoId,
     this.numeroGuia,
+    this.transportadora,
     this.esConsultaDirecta = false,
     super.key,
   });
@@ -31,8 +34,6 @@ class OrderDetailScreen extends StatefulWidget {
 }
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
-  static const String backendUrl = 'http://10.10.1.243:3000';
-
   bool _isLoading = true;
   String? _errorMessage;
   Pedido? _pedidoLocal;
@@ -56,11 +57,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       _pedidoLocal = await apiService.obtenerPedidoPorId(widget.pedidoId!);
 
       if (_pedidoLocal != null) {
-        // Solo consultar API si hay número de guía
         if (_pedidoLocal!.numeroGuia != null && _pedidoLocal!.numeroGuia!.isNotEmpty) {
-          await _consultarAPI(_pedidoLocal!.numeroGuia!);
+          final transportadora = _pedidoLocal!.transportadora?.toLowerCase() ?? 'copetran';
+          await _consultarAPI(_pedidoLocal!.numeroGuia!, transportadora);
         } else {
-          // Sin número de guía, mostrar datos de BD
           setState(() {
             _isLoading = false;
           });
@@ -72,7 +72,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         });
       }
     } else if (widget.numeroGuia != null) {
-      await _consultarAPI(widget.numeroGuia!);
+      final transportadora = widget.transportadora ?? 'copetran';
+      await _consultarAPI(widget.numeroGuia!, transportadora);
     } else {
       setState(() {
         _errorMessage = 'Información insuficiente';
@@ -81,41 +82,46 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
-  Future<void> _consultarAPI(String numeroGuia) async {
+  Future<void> _consultarAPI(String numeroGuia, String transportadora) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$backendUrl/api/rastrear-guia'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'numeroGuia': numeroGuia}),
-          )
-          .timeout(
-            const Duration(seconds: 20),
-            onTimeout: () {
-              throw Exception('Tiempo de espera agotado');
-            },
-          );
+      print('🔍 Consultando guía $numeroGuia con $transportadora');
+      
+      final apiService = ApiService();
+      final resultado = await apiService.rastrearGuia(
+        numeroGuia,
+        transportadora: transportadora,
+      );
 
-      if (response.statusCode == 200) {
-        final jsonData = jsonDecode(response.body);
+      if (resultado == null) {
+        throw Exception('No se recibió respuesta del servidor');
+      }
 
-        if (jsonData['success'] == true && jsonData['html'] != null) {
-          final datosRastreo = _parseHtmlResponse(jsonData['html'], numeroGuia);
-
-          if (mounted) {
-            setState(() {
-              _datosRastreo = datosRastreo;
-              _isLoading = false;
-            });
-
-            _mostrarNotificacion('✅ Pedido encontrado', Colors.green);
-          }
+      if (resultado['success'] == true) {
+        DatosRastreo datosRastreo;
+        
+        // 🆕 Verificar si viene JSON con datos estructurados
+        if (resultado['datos'] != null) {
+          datosRastreo = _parseDatosJSON(resultado, numeroGuia, transportadora);
         } else {
-          throw Exception('No se recibieron datos válidos');
+          // Fallback a HTML para Copetran
+          final htmlContent = resultado['html'] as String?;
+          if (htmlContent != null && htmlContent.isNotEmpty) {
+            datosRastreo = _parseHtmlCopetran(htmlContent, numeroGuia);
+          } else {
+            throw Exception('No se recibieron datos de la transportadora');
+          }
+        }
+
+        if (mounted) {
+          setState(() {
+            _datosRastreo = datosRastreo;
+            _isLoading = false;
+          });
+          _mostrarNotificacion('✅ Pedido encontrado', Colors.green);
         }
       } else {
-        final errorData = jsonDecode(response.body);
-        throw Exception(errorData['error'] ?? 'Error desconocido');
+        final error = resultado['error'] as String? ?? 'Error desconocido';
+        throw Exception(error);
       }
     } catch (e) {
       if (mounted) {
@@ -130,57 +136,175 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String _getErrorMessage(dynamic error) {
     final errorStr = error.toString();
 
-    if (errorStr.contains('SocketException') ||
-        errorStr.contains('NetworkException')) {
+    if (errorStr.contains('SocketException') || errorStr.contains('NetworkException')) {
       return 'Error de conexión. Verifica tu internet.';
-    } else if (errorStr.contains('TimeoutException') ||
-        errorStr.contains('Tiempo de espera')) {
+    } else if (errorStr.contains('TimeoutException') || errorStr.contains('Tiempo de espera')) {
       return 'La consulta tardó demasiado. Intenta nuevamente.';
     } else if (errorStr.toLowerCase().contains('no se encontraron datos') ||
-        errorStr.toLowerCase().contains('la remesa consultada no existe') ||
-        errorStr.toLowerCase().contains('remesa consultada no existe') ||
-        errorStr.toLowerCase().contains('no se encontro')) {
+        errorStr.toLowerCase().contains('no existe')) {
       return 'No se encontró información para esta guía.';
     } else {
       return 'Error al consultar: ${error.toString()}';
     }
   }
 
-  DatosRastreo _parseHtmlResponse(String htmlContent, String numeroGuia) {
+  // 🆕 NUEVO: Parser unificado para datos JSON de todas las transportadoras
+  DatosRastreo _parseDatosJSON(Map<String, dynamic> resultado, String numeroGuia, String transportadora) {
+    final datos = resultado['datos'] as Map<String, dynamic>;
+    final transportadoraNombre = transportadora.toLowerCase();
+    
+    List<CheckpointStatus> checkpoints = [];
+    String estadoActual = datos['estadoActual']?.toString() ?? 'Consultado';
+    
+    // 🆕 Mapear historial según la transportadora
+    if (datos['historial'] != null) {
+      final historial = datos['historial'] as List<dynamic>;
+      
+      if (transportadoraNombre == 'cootransmagdalena') {
+        checkpoints = _mapearHistorialCootransmagdalena(historial);
+      } else if (transportadoraNombre == 'transmoralar') {
+        checkpoints = _mapearHistorialTransmoralar(historial);
+      }
+    }
+
+    return DatosRastreo(
+      numeroGuia: datos['numeroGuia']?.toString() ?? numeroGuia,
+      transportadora: _getNombreTransportadora(transportadoraNombre),
+      estadoActual: estadoActual,
+      remesa: numeroGuia,
+      bodegaOrigen: datos['remitente']?['origen']?.toString() ?? 
+                    datos['origen']?.toString() ?? '',
+      fechaRecepcion: datos['fecha']?.toString() ?? 
+                      datos['fechaCreacion']?.toString() ?? '',
+      ciudadDestino: datos['destinatario']?['destino']?.toString() ?? 
+                     datos['destino']?.toString() ?? '',
+      fechaLlegada: '',
+      lugarEntrega: datos['agenciaDestino']?.toString() ?? '',
+      checkpoints: checkpoints,
+      // 🆕 Datos adicionales específicos
+      datosAdicionales: {
+        'remitente': datos['remitente'],
+        'destinatario': datos['destinatario'],
+        'tipo': datos['tipo'],
+        'formaPago': datos['formaPago'],
+        'contiene': datos['contiene'],
+        'valorAsegurado': datos['valorAsegurado'],
+      },
+    );
+  }
+
+  // 🆕 Mapear historial de Cootransmagdalena a checkpoints
+  List<CheckpointStatus> _mapearHistorialCootransmagdalena(List<dynamic> historial) {
+    // Estados esperados en orden
+    final estadosEsperados = [
+      'GENERADA',
+      'EN BODEGA DE ORIGEN',
+      'ASIGNADA A VEHICULO',
+      'VIAJANDO',
+      'EN BODEGA DE DESTINO',
+      'ENTREGADA'
+    ];
+
+    // Nombres amigables para mostrar
+    final nombresAmigables = {
+      'GENERADA': 'Generada',
+      'EN BODEGA DE ORIGEN': 'En Bodega Origen',
+      'ASIGNADA A VEHICULO': 'Asignada',
+      'VIAJANDO': 'Viajando',
+      'EN BODEGA DE DESTINO': 'En Bodega Destino',
+      'ENTREGADA': 'Entregada'
+    };
+
+    // Crear un mapa de estados activos
+    final estadosActivos = <String, bool>{};
+    for (var item in historial) {
+      final estado = item['estado']?.toString().toUpperCase() ?? '';
+      estadosActivos[estado] = true;
+    }
+
+    // Crear checkpoints en orden
+    return estadosEsperados.map((estado) {
+      return CheckpointStatus(
+        name: nombresAmigables[estado] ?? estado,
+        isActive: estadosActivos.containsKey(estado),
+      );
+    }).toList();
+  }
+
+  // 🆕 Mapear historial de Transmoralar a checkpoints
+  List<CheckpointStatus> _mapearHistorialTransmoralar(List<dynamic> historial) {
+    // Estados esperados en orden
+    final estadosEsperados = [
+      'DIGITADA',
+      'EN BODEGA',
+      'EN TRANSPORTE NACIONAL',
+      'ENTREGADA',
+      'ENTREGADA SIN CUMPLIDO'
+    ];
+
+    // Nombres amigables
+    final nombresAmigables = {
+      'DIGITADA': 'Digitada',
+      'EN BODEGA': 'En Bodega',
+      'EN TRANSPORTE NACIONAL': 'En Transporte',
+      'ENTREGADA': 'Entregada',
+      'ENTREGADA SIN CUMPLIDO': 'Entregada sin cumplido'
+    };
+
+    // Crear mapa de estados activos
+    final estadosActivos = <String, bool>{};
+    for (var item in historial) {
+      final estado = item['estado']?.toString().toUpperCase() ?? '';
+      estadosActivos[estado] = true;
+    }
+
+    // Crear checkpoints en orden
+    final checkpoints = <CheckpointStatus>[];
+    for (var estado in estadosEsperados) {
+      if (estadosActivos.containsKey(estado)) {
+        checkpoints.add(CheckpointStatus(
+          name: nombresAmigables[estado] ?? estado,
+          isActive: true,
+        ));
+      }
+    }
+
+    return checkpoints;
+  }
+
+  String _getNombreTransportadora(String codigo) {
+    final nombres = {
+      'copetran': 'Copetran',
+      'transmoralar': 'Transmoralar',
+      'cootransmagdalena': 'Cootransmagdalena',
+    };
+    return nombres[codigo] ?? codigo;
+  }
+
+  DatosRastreo _parseHtmlCopetran(String htmlContent, String numeroGuia) {
     final document = html_parser.parse(htmlContent);
 
     final dom.Element? body = document.body;
     final bodyText = (body?.text ?? '').toLowerCase();
+    
     if (bodyText.contains('la remesa consultada no existe') ||
-        bodyText.contains('remesa consultada no existe') ||
-        bodyText.contains('no se encontraron remesas') ||
-        bodyText.contains('sin resultados') ||
-        bodyText.contains('no hay registros')) {
-      final snippet = bodyText.length > 200
-          ? bodyText.substring(0, 200)
-          : bodyText;
-      throw Exception('No se encontraron datos en Copetran: ${snippet.trim()}');
+        bodyText.contains('no se encontraron remesas')) {
+      throw Exception('No se encontraron datos en Copetran');
     }
 
     final rows = document.querySelectorAll('tbody tr');
-
     if (rows.isEmpty) {
-      final altRows = document.querySelectorAll('table tr');
-      if (altRows.isEmpty) {
-        throw Exception('No se encontraron datos para esta guía');
-      }
+      throw Exception('No se encontraron datos para esta guía');
     }
 
-    final firstRow = (rows.isNotEmpty
-        ? rows.first
-        : document.querySelectorAll('table tr').first);
+    final firstRow = rows.first;
     final cells = firstRow.querySelectorAll('td');
 
     if (cells.isEmpty) {
       throw Exception('No se pudo extraer la información');
     }
 
-    final checkpoints = _parseCheckpoints(document);
+    final checkpoints = _parseCheckpointsCopetran(document);
 
     String estadoActual = 'Desconocido';
     if (checkpoints.isNotEmpty) {
@@ -209,7 +333,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  List<CheckpointStatus> _parseCheckpoints(dom.Document document) {
+  List<CheckpointStatus> _parseCheckpointsCopetran(dom.Document document) {
     final List<CheckpointStatus> checkpoints = [];
     final tables = document.querySelectorAll('table');
 
@@ -239,26 +363,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
           String text = '';
           final cellHtml = cell.innerHtml;
-          final regex = RegExp(
-            r'</i>\s*(?:&nbsp;)?\s*([^<]+)',
-            caseSensitive: false,
-          );
+          final regex = RegExp(r'</i>\s*(?:&nbsp;)?\s*([^<]+)', caseSensitive: false);
           final match = regex.firstMatch(cellHtml);
 
           if (match != null && match.groupCount >= 1) {
             text = match.group(1)?.trim() ?? '';
-            text = text
-                .replaceAll('&nbsp;', '')
-                .replaceAll('\u00A0', '')
-                .trim();
+            text = text.replaceAll('&nbsp;', '').replaceAll('\u00A0', '').trim();
           }
 
           if (text.isEmpty) {
             text = cell.text.trim();
-            text = text
-                .replaceAll('\u00A0', ' ')
-                .replaceAll(RegExp(r'\s+'), ' ')
-                .trim();
+            text = text.replaceAll('\u00A0', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
             final words = text.split(' ').where((w) => w.isNotEmpty).toList();
             if (words.length > 2) {
@@ -356,8 +471,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   onPressed: _cargarDatos,
                   icon: const Icon(Icons.refresh),
                   label: Text(
-                    AppLocalizations.of(context)?.translate('retry') ??
-                        'Reintentar',
+                    AppLocalizations.of(context)?.translate('retry') ?? 'Reintentar',
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryColor,
@@ -374,8 +488,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          AppLocalizations.of(context)?.translate('order_detail_title') ??
-              'Detalle del Pedido',
+          AppLocalizations.of(context)?.translate('order_detail_title') ?? 'Detalle del Pedido',
         ),
         elevation: 0,
       ),
@@ -398,8 +511,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ? 'Pedido #${_pedidoLocal!.id}'
         : 'Guía #${widget.numeroGuia}';
 
-    final estado =
-        _datosRastreo?.estadoActual ?? _pedidoLocal?.estado ?? 'Consultando...';
+    final estado = _datosRastreo?.estadoActual ?? _pedidoLocal?.estado ?? 'Consultando...';
 
     final bool sinGuia = _pedidoLocal != null &&
         (_pedidoLocal!.numeroGuia == null || _pedidoLocal!.numeroGuia!.isEmpty);
@@ -462,8 +574,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  // 🆕 MEJORADO: Timeline con alineación correcta
   Widget _buildTimeline() {
-    final estados = _mapCheckpointsToStates();
+    if (_datosRastreo == null || _datosRastreo!.checkpoints.isEmpty) {
+      return Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Center(
+          child: Text('No hay información de seguimiento disponible'),
+        ),
+      );
+    }
+
+    final checkpoints = _datosRastreo!.checkpoints;
 
     return Container(
       margin: const EdgeInsets.all(16),
@@ -472,82 +599,77 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: estados.asMap().entries.map((entry) {
-          final index = entry.key;
-          final estado = entry.value;
-          final isLast = index == estados.length - 1;
-
-          return Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: estado.isActive
-                              ? primaryColor
-                              : Colors.grey[300],
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          estado.isActive ? Icons.check : Icons.circle,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        estado.name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: estado.isActive
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          color: estado.isActive ? textColor : Colors.grey[600],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      height: 2,
-                      margin: const EdgeInsets.only(bottom: 40),
-                      color: estado.isActive ? primaryColor : Colors.grey[300],
-                    ),
-                  ),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Seguimiento',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
             ),
-          );
-        }).toList(),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: checkpoints.asMap().entries.map((entry) {
+              final index = entry.key;
+              final checkpoint = entry.value;
+              final isLast = index == checkpoints.length - 1;
+
+              return Expanded(
+                child: Row(
+                  children: [
+                    // Columna del checkpoint
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Círculo
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: checkpoint.isActive ? primaryColor : Colors.grey[300],
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              checkpoint.isActive ? Icons.check : Icons.circle,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          // Texto del estado
+                          Text(
+                            checkpoint.name,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: checkpoint.isActive ? FontWeight.w600 : FontWeight.normal,
+                              color: checkpoint.isActive ? textColor : Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Línea conectora (solo si no es el último)
+                    if (!isLast)
+                      Container(
+                        width: 30,
+                        height: 2,
+                        margin: const EdgeInsets.only(bottom: 45),
+                        color: checkpoint.isActive ? primaryColor : Colors.grey[300],
+                      ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
       ),
     );
-  }
-
-  List<TimelineState> _mapCheckpointsToStates() {
-    if (_datosRastreo == null || _datosRastreo!.checkpoints.isEmpty) {
-      return [
-        TimelineState(name: 'Bodega origen', isActive: false),
-        TimelineState(name: 'Viajando', isActive: false),
-        TimelineState(name: 'Bodega Destino', isActive: false),
-        TimelineState(name: 'Entregado', isActive: false),
-      ];
-    }
-
-    return _datosRastreo!.checkpoints.map((checkpoint) {
-      return TimelineState(
-        name: checkpoint.name,
-        isActive: checkpoint.isActive,
-      );
-    }).toList();
   }
 
   Widget _buildAdditionalInfo() {
@@ -562,25 +684,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            AppLocalizations.of(context)?.translate('additional_info') ??
-                'Información adicional',
+            AppLocalizations.of(context)?.translate('additional_info') ?? 'Información adicional',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const Divider(height: 24),
 
           if (_pedidoLocal != null) ...[
             if (_pedidoLocal!.linkPedido != null)
-              _buildInfoItemWithLink(
-                'Pedido',
-                'Ver documento',
-                _pedidoLocal!.linkPedido!,
-              ),
+              _buildInfoItemWithLink('Pedido', 'Ver documento', _pedidoLocal!.linkPedido!),
             if (_pedidoLocal!.linkFactura != null)
-              _buildInfoItemWithLink(
-                'Factura',
-                'Ver documento',
-                _pedidoLocal!.linkFactura!,
-              ),
+              _buildInfoItemWithLink('Factura', 'Ver documento', _pedidoLocal!.linkFactura!),
           ],
 
           if (_datosRastreo != null) ...[
@@ -599,8 +712,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               _buildInfoItem('Fecha Llegada', _datosRastreo!.fechaLlegada ?? ''),
             if (_datosRastreo!.lugarEntrega?.isNotEmpty ?? false)
               _buildInfoItem('Lugar Entrega', _datosRastreo!.lugarEntrega ?? ''),
+            
+            // 🆕 Mostrar datos adicionales específicos de la transportadora
+            if (_datosRastreo!.datosAdicionales != null) ..._buildDatosEspecificos(),
           ] else if (_pedidoLocal != null) ...[
-            // Mostrar información de la BD cuando no hay rastreo web
             _buildInfoItem('Nº Guía', _pedidoLocal!.numeroGuia ?? 'Sin asignar'),
             _buildInfoItem('Transportadora', _pedidoLocal!.transportadora ?? 'Sin asignar'),
             _buildInfoItem('Estado Actual', _pedidoLocal!.estado),
@@ -613,11 +728,56 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  // 🆕 Construir información específica según transportadora
+  List<Widget> _buildDatosEspecificos() {
+    final datos = _datosRastreo!.datosAdicionales!;
+    final widgets = <Widget>[];
+
+    // Remitente
+    if (datos['remitente'] != null) {
+      final remitente = datos['remitente'] as Map<String, dynamic>;
+      if (remitente['nombre']?.toString().isNotEmpty ?? false) {
+        widgets.add(_buildInfoItem('Remitente', remitente['nombre'].toString()));
+      }
+      if (remitente['telefono']?.toString().isNotEmpty ?? false) {
+        widgets.add(_buildInfoItem('Tel. Remitente', remitente['telefono'].toString()));
+      }
+    }
+
+    // Destinatario
+    if (datos['destinatario'] != null) {
+      final destinatario = datos['destinatario'] as Map<String, dynamic>;
+      if (destinatario['nombre']?.toString().isNotEmpty ?? false) {
+        widgets.add(_buildInfoItem('Destinatario', destinatario['nombre'].toString()));
+      }
+      if (destinatario['telefono']?.toString().isNotEmpty ?? false) {
+        widgets.add(_buildInfoItem('Tel. Destinatario', destinatario['telefono'].toString()));
+      }
+    }
+
+    // Otros datos
+    if (datos['tipo']?.toString().isNotEmpty ?? false) {
+      widgets.add(_buildInfoItem('Tipo', datos['tipo'].toString()));
+    }
+    if (datos['formaPago']?.toString().isNotEmpty ?? false) {
+      widgets.add(_buildInfoItem('Forma de Pago', datos['formaPago'].toString()));
+    }
+    if (datos['contiene']?.toString().isNotEmpty ?? false) {
+      widgets.add(_buildInfoItem('Contiene', datos['contiene'].toString()));
+    }
+    if (datos['valorAsegurado']?.toString().isNotEmpty ?? false) {
+      widgets.add(_buildInfoItem('Valor Asegurado', '\$${datos['valorAsegurado']}'));
+    }
+
+    return widgets;
+  }
+
   Widget _buildInfoItem(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: TextStyle(color: Colors.grey[700], fontSize: 14)),
           const SizedBox(width: 8),

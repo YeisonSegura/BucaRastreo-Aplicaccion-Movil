@@ -3,9 +3,10 @@ import 'constants.dart';
 import 'models.dart';
 import 'api_service.dart';
 import 'package:proyectoappmovil/order_detail.dart';
+
 // ==========================================
 // PANTALLA DE BÚSQUEDA DE PEDIDOS POR GUÍA
-// Solo permite rastrear pedidos propios del usuario
+// Permite seleccionar transportadora y rastrear
 // ==========================================
 
 class SearchTrackingScreen extends StatefulWidget {
@@ -22,6 +23,34 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
   bool _isSearching = false;
   String? _errorMessage;
   Pedido? _ultimoPedido;
+  
+  // 🆕 Transportadora seleccionada
+  String _transportadoraSeleccionada = 'copetran';
+  
+  // 🆕 Lista de transportadoras disponibles
+  final List<Map<String, dynamic>> _transportadoras = [
+    {
+      'id': 'copetran',
+      'nombre': 'Copetran',
+      'icon': Icons.local_shipping,
+      'color': Colors.blue,
+      'formatoEjemplo': '123456789',
+    },
+    {
+      'id': 'transmoralar',
+      'nombre': 'Transmoralar',
+      'icon': Icons.airport_shuttle,
+      'color': Colors.green,
+      'formatoEjemplo': '987654321',
+    },
+    {
+      'id': 'cootransmagdalena',
+      'nombre': 'Cootrans Magdalena',
+      'icon': Icons.commute,
+      'color': Colors.orange,
+      'formatoEjemplo': 'RBPR-1723793',
+    },
+  ];
 
   @override
   void initState() {
@@ -37,6 +66,31 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
         _ultimoPedido = pedidos.first; // El más reciente
       });
     }
+  }
+
+  // 🆕 Validación dinámica según transportadora
+  String? _validarGuia(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Por favor ingrese un número de guía';
+    }
+
+    final guia = value.trim();
+
+    // Validaciones específicas por transportadora
+    if (_transportadoraSeleccionada == 'cootransmagdalena') {
+      // Formato: RBPR-1723793 (letras, guion, números)
+      final regexCootrans = RegExp(r'^[A-Z]+-\d+$', caseSensitive: false);
+      if (!regexCootrans.hasMatch(guia)) {
+        return 'Formato inválido. Ejemplo: RBPR-1723793';
+      }
+    } else {
+      // Para Copetran y Transmoralar: solo números
+      if (!RegExp(r'^\d+$').hasMatch(guia)) {
+        return 'Solo se permiten números para esta transportadora';
+      }
+    }
+
+    return null;
   }
 
   Future<void> _buscarGuia() async {
@@ -70,7 +124,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
         );
       }
     } else {
-      // Si no existe, buscar en la API directamente
+      // Si no existe, buscar en la API directamente con la transportadora seleccionada
       if (mounted) {
         setState(() {
           _isSearching = false;
@@ -80,6 +134,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
           MaterialPageRoute(
             builder: (_) => OrderDetailScreen(
               numeroGuia: numeroGuia,
+              transportadora: _transportadoraSeleccionada, // 🆕 Pasar transportadora
               esConsultaDirecta: true,
             ),
           ),
@@ -90,6 +145,10 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 🆕 Obtener formato de ejemplo según transportadora seleccionada
+    final formatoEjemplo = _transportadoras
+        .firstWhere((t) => t['id'] == _transportadoraSeleccionada)['formatoEjemplo'];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Buscar Pedido'),
@@ -120,7 +179,7 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Ingresa el número de guía para rastrear tu pedido',
+                  'Ingresa el número de guía y selecciona la transportadora',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -231,12 +290,113 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                   const SizedBox(height: 24),
                 ],
 
-                const SizedBox(height: 16),
+                // 🆕 SELECTOR DE TRANSPORTADORA
+                const Text(
+                  'Transportadora',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey[300]!),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: _transportadoras.map((transportadora) {
+                      final isSelected = _transportadoraSeleccionada == transportadora['id'];
+                      return InkWell(
+                        onTap: () {
+                          setState(() {
+                            _transportadoraSeleccionada = transportadora['id'];
+                            _guiaController.clear(); // 🆕 Limpiar campo al cambiar
+                            _errorMessage = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: isSelected 
+                                ? (transportadora['color'] as Color).withValues(alpha: 0.1)
+                                : Colors.transparent,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Colors.grey[200]!,
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                transportadora['icon'] as IconData,
+                                color: isSelected 
+                                    ? transportadora['color'] as Color
+                                    : Colors.grey[600],
+                                size: 28,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      transportadora['nombre'],
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: isSelected 
+                                            ? FontWeight.w600 
+                                            : FontWeight.normal,
+                                        color: isSelected 
+                                            ? textColor 
+                                            : Colors.grey[700],
+                                      ),
+                                    ),
+                                    // 🆕 Mostrar formato de ejemplo
+                                    if (isSelected) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Ej: ${transportadora['formatoEjemplo']}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey[600],
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              if (isSelected)
+                                Icon(
+                                  Icons.check_circle,
+                                  color: transportadora['color'] as Color,
+                                  size: 24,
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
                 TextFormField(
                   controller: _guiaController,
-                  keyboardType: TextInputType.number,
+                  // 🆕 Permitir letras, números y guiones para Cootransmagdalena
+                  keyboardType: _transportadoraSeleccionada == 'cootransmagdalena'
+                      ? TextInputType.text
+                      : TextInputType.number,
+                  textCapitalization: _transportadoraSeleccionada == 'cootransmagdalena'
+                      ? TextCapitalization.characters
+                      : TextCapitalization.none,
                   decoration: InputDecoration(
                     labelText: 'Número de guía o factura',
+                    hintText: formatoEjemplo, // 🆕 Mostrar ejemplo dinámico
                     prefixIcon: const Icon(Icons.qr_code_2),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -246,11 +406,14 @@ class _SearchTrackingScreenState extends State<SearchTrackingScreen> {
                       borderSide: BorderSide(color: primaryColor),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Por favor ingrese un número de guía';
+                  validator: _validarGuia, // 🆕 Usar validación dinámica
+                  onChanged: (value) {
+                    // 🆕 Limpiar errores previos al escribir
+                    if (_errorMessage != null) {
+                      setState(() {
+                        _errorMessage = null;
+                      });
                     }
-                    return null;
                   },
                 ),
                 const SizedBox(height: 24),

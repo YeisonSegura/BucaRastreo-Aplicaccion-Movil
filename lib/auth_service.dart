@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // ============================================================================
 
 class AuthService {
-  static const String baseUrl = 'http://10.10.1.243:3000';
+  static const String baseUrl = 'https://trasnportadoras.onrender.com';
   static const String _tokenKey = 'auth_token';
   static const String _userKey = 'user_data';
 

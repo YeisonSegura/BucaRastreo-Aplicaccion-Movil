@@ -200,6 +200,7 @@ class DatosRastreo {
   final String? ciudadDestino;
   final String? fechaLlegada;
   final String? lugarEntrega;
+  final Map<String, dynamic>? datosAdicionales; // 🆕 NUEVO CAMPO
 
   DatosRastreo({
     required this.numeroGuia,
@@ -213,6 +214,7 @@ class DatosRastreo {
     this.ciudadDestino,
     this.fechaLlegada,
     this.lugarEntrega,
+    this.datosAdicionales, // 🆕 NUEVO CAMPO
   });
 }
 
