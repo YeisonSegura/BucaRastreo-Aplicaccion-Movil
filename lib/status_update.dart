@@ -18,38 +18,34 @@ class StatusUpdateScreen extends StatefulWidget {
 }
 
 class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
-  late Pedido _pedido;
-  late String _currentStatus;
-  late TextEditingController _linkFacturaController;
-  late TextEditingController _guideNumberController;
-  late TextEditingController _codigoQRController;
-  late TextEditingController _linkPedidoController;
+  Pedido? _pedido;
+  String? _currentStatus;
+  TextEditingController? _linkFacturaController;
+  TextEditingController? _guideNumberController;
+  TextEditingController? _codigoQRController;
+  TextEditingController? _linkPedidoController;
 
   String? _selectedTransporter;
+  // Estados del backend (deben coincidir exactamente con la BD)
   final List<String> statusOptions = [
-    'Creado',
-    'Confirmado',
-    'Separado',
-    'Facturado',
-    'Despachado',
-    'En tránsito',
-    'En centro de distribución',
-    'Entregado',
-    'Cancelado',
+    'pendiente',
+    'recibido',
+    'en_proceso',
+    'facturado',
+    'entregado_transportadora',
+    'en_transito',
+    'entregado_cliente',
+    'confirmado_qr',
   ];
 
   final List<String> _transporterOptions = [
     'Copetran',
-    'Servientrega',
-    'Interrapidísimo',
-    'Coordinadora',
-    'TCC',
-    'Deprisa',
-    'Envia',
-    'Otros',
+    'Cotrasmagdalena',
+    'Trasmoralar',
   ];
 
-  bool _isLoading = false;
+  bool _isLoading = true;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -58,6 +54,10 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
   }
 
   Future<void> _cargarPedido() async {
+    setState(() {
+      _isLoading = true;
+    });
+
     final apiService = ApiService();
     final pedido = await apiService.obtenerPedidoPorId(widget.pedidoId);
 
@@ -69,34 +69,61 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
           clienteId: 0,
           numeroGuia: '',
           transportadora: 'Copetran',
-          estado: 'Creado',
+          estado: 'pendiente',
           fechaCreacion: DateTime.now(),
         );
+        _currentStatus = _pedido!.estado;
+        _linkFacturaController = TextEditingController(text: _pedido!.linkFactura ?? '');
+        _linkPedidoController = TextEditingController(text: _pedido!.linkPedido ?? '');
+        _guideNumberController = TextEditingController(text: _pedido!.numeroGuia);
+        _codigoQRController = TextEditingController(text: _pedido!.codigoQR ?? '');
+        // Validar que la transportadora esté en la lista de opciones
+        _selectedTransporter = _transporterOptions.contains(_pedido!.transportadora)
+            ? _pedido!.transportadora
+            : null;
+        _isLoading = false;
       });
     } else {
+      // Si el pedido no tiene el nombre del cliente, cargarlo
+      Pedido pedidoConNombre = pedido;
+      if (pedido.clienteNombre == null || pedido.clienteNombre!.isEmpty) {
+        final cliente = await apiService.obtenerUsuarioPorId(pedido.clienteId);
+        if (cliente != null) {
+          pedidoConNombre = pedido.copyWith(clienteNombre: cliente.nombres);
+        }
+      }
+
       setState(() {
-        _pedido = pedido;
+        _pedido = pedidoConNombre;
+        _currentStatus = _pedido!.estado;
+        _linkFacturaController = TextEditingController(text: _pedido!.linkFactura ?? '');
+        _linkPedidoController = TextEditingController(text: _pedido!.linkPedido ?? '');
+        _guideNumberController = TextEditingController(text: _pedido!.numeroGuia);
+        _codigoQRController = TextEditingController(text: _pedido!.codigoQR ?? '');
+        // Validar que la transportadora esté en la lista de opciones
+        _selectedTransporter = (_pedido!.transportadora != null &&
+                                 _transporterOptions.contains(_pedido!.transportadora))
+            ? _pedido!.transportadora
+            : null;
+        _isLoading = false;
       });
     }
-
-    _currentStatus = _pedido.estado;
-    _linkFacturaController = TextEditingController(text: _pedido.linkFactura ?? '');
-    _linkPedidoController = TextEditingController(text: _pedido.linkPedido ?? '');
-    _guideNumberController = TextEditingController(text: _pedido.numeroGuia);
-    _codigoQRController = TextEditingController(text: _pedido.codigoQR ?? '');
-    _selectedTransporter = _pedido.transportadora;
   }
 
   @override
   void dispose() {
-    _linkFacturaController.dispose();
-    _linkPedidoController.dispose();
-    _guideNumberController.dispose();
-    _codigoQRController.dispose();
+    _linkFacturaController?.dispose();
+    _linkPedidoController?.dispose();
+    _guideNumberController?.dispose();
+    _codigoQRController?.dispose();
     super.dispose();
   }
 
   void _actualizarPedido() async {
+    // Prevenir múltiples clicks
+    if (_isSaving) return;
+    if (_pedido == null || _currentStatus == null) return;
+
     // Verificar si es admin
     if (widget.usuario != null && widget.usuario!.rol != 'admin') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -108,113 +135,167 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
       return;
     }
 
-    // Validar que el número de guía y la transportadora estén completos
-    if (_guideNumberController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('El número de guía es obligatorio'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
+    // Validar número de guía y transportadora SOLO si se está pasando a "entregado_transportadora" o posterior
+    final estadosQueRequierenGuia = ['entregado_transportadora', 'en_transito', 'entregado_cliente', 'confirmado_qr'];
 
-    if (_selectedTransporter == null || _selectedTransporter!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecciona una transportadora'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    final apiService = ApiService();
-
-    // Actualizar pedido con todos los datos
-    final exito = await apiService.actualizarEstadoPedido(
-      pedidoId: widget.pedidoId,
-      nuevoEstado: _currentStatus,
-      numeroGuia: _guideNumberController.text.trim(),
-      transportadora: _selectedTransporter!,
-      linkPedido: _linkPedidoController.text.trim().isEmpty
-          ? null
-          : _linkPedidoController.text.trim(),
-      linkFactura: _linkFacturaController.text.trim().isEmpty
-          ? null
-          : _linkFacturaController.text.trim(),
-      codigoQR: _codigoQRController.text.trim().isEmpty
-          ? null
-          : _codigoQRController.text.trim(),
-    );
-
-    setState(() {
-      _isLoading = false;
-    });
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(exito
-              ? 'Pedido #${widget.pedidoId} actualizado a $_currentStatus'
-              : 'Error al actualizar el pedido'),
-          backgroundColor: exito ? successColor : Colors.red,
-          action: SnackBarAction(
-            label: 'OK',
-            textColor: Colors.white,
-            onPressed: () {},
+    if (estadosQueRequierenGuia.contains(_currentStatus)) {
+      if (_guideNumberController == null || _guideNumberController!.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('El número de guía es obligatorio para este estado'),
+            backgroundColor: Colors.orange,
           ),
-        ),
+        );
+        return;
+      }
+
+      if (_selectedTransporter == null || _selectedTransporter!.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Selecciona una transportadora para este estado'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+    }
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final apiService = ApiService();
+
+      // Actualizar pedido con todos los datos
+      // NOTA: El código QR NO se envía, se genera automáticamente en el backend
+      final exito = await apiService.actualizarEstadoPedido(
+        pedidoId: widget.pedidoId,
+        nuevoEstado: _currentStatus!,
+        numeroGuia: _guideNumberController?.text.trim(),
+        transportadora: _selectedTransporter,
+        linkPedido: _linkPedidoController?.text.trim().isEmpty ?? true
+            ? null
+            : _linkPedidoController!.text.trim(),
+        linkFactura: _linkFacturaController?.text.trim().isEmpty ?? true
+            ? null
+            : _linkFacturaController!.text.trim(),
+        // codigoQR se genera automáticamente en el backend, no se envía
       );
+
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(exito
+                ? 'Pedido #${widget.pedidoId} actualizado a $_currentStatus correctamente'
+                : 'Error al actualizar el pedido. Intenta nuevamente.'),
+            backgroundColor: exito ? successColor : Colors.red,
+            action: SnackBarAction(
+              label: 'OK',
+              textColor: Colors.white,
+              onPressed: () {},
+            ),
+          ),
+        );
+
+        // Si fue exitoso, recargar el pedido
+        if (exito) {
+          await _cargarPedido();
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
   List<String> _obtenerEstadosPermitidos() {
-    final indiceActual = statusOptions.indexOf(_pedido.estado);
+    if (_pedido == null) return ['pendiente'];
 
-    // Si el estado actual no está en la lista o es Entregado/Cancelado
-    if (indiceActual == -1 || 
-        _pedido.estado == 'Entregado' || 
-        _pedido.estado == 'Cancelado') {
-      return [_pedido.estado, 'Cancelado'];
+    final indiceActual = statusOptions.indexOf(_pedido!.estado);
+
+    // Si el estado actual no está en la lista o es un estado final
+    if (indiceActual == -1 ||
+        _pedido!.estado == 'entregado_cliente' ||
+        _pedido!.estado == 'confirmado_qr') {
+      return [_pedido!.estado];
     }
 
-    // Permitir avanzar hacia adelante o cancelar
-    return statusOptions.sublist(indiceActual).toList()..add('Cancelado');
+    // Permitir avanzar hacia adelante
+    return statusOptions.sublist(indiceActual).toList();
   }
 
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
-      case 'entregado':
+      case 'confirmado_qr':
+      case 'entregado_cliente':
         return successColor;
-      case 'en tránsito':
-      case 'despachado':
+      case 'en_transito':
+      case 'entregado_transportadora':
         return primaryColor;
       case 'pendiente':
-      case 'creado':
-      case 'confirmado':
+      case 'recibido':
         return warningColor;
-      case 'cancelado':
-        return dangerColor;
-      default:
+      case 'en_proceso':
+      case 'facturado':
         return Colors.blue;
+      default:
+        return Colors.grey;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Mostrar loading mientras se carga el pedido
+    if (_isLoading || _pedido == null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Cargando pedido...'),
+        ),
+        body: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Cargando información del pedido...'),
+            ],
+          ),
+        ),
+      );
+    }
+
     final estadosPermitidos = _obtenerEstadosPermitidos();
 
     // Verificar si es admin
     final esAdmin = widget.usuario != null && widget.usuario!.rol == 'admin';
 
+    // Verificar si el pedido ya tiene guía y transportadora asignadas
+    final tieneGuiaAsignada = _pedido!.numeroGuia != null &&
+                               _pedido!.numeroGuia!.isNotEmpty &&
+                               _pedido!.transportadora != null &&
+                               _pedido!.transportadora!.isNotEmpty;
+
+    // Permitir edición solo si es admin Y no tiene guía asignada
+    final puedeEditar = esAdmin && !tieneGuiaAsignada;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('Actualizar Pedido #${widget.pedidoId}'),
+        title: Text(tieneGuiaAsignada ? 'Ver Pedido #${widget.pedidoId}' : 'Actualizar Pedido #${widget.pedidoId}'),
         centerTitle: false,
       ),
       body: SingleChildScrollView(
@@ -241,6 +322,33 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                         'Solo el administrador puede actualizar el estado de los pedidos',
                         style: TextStyle(
                           color: Colors.orange.shade700,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // Advertencia si ya tiene guía asignada
+            if (tieneGuiaAsignada)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: primaryColor),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, color: primaryColor),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Este pedido ya tiene guía y transportadora asignada. Solo puedes ver el estado del envío.',
+                        style: TextStyle(
+                          color: primaryColor,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -276,13 +384,13 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: _getStatusColor(_pedido.estado).withValues(alpha: 0.1),
+                            color: _getStatusColor(_pedido!.estado).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            _pedido.estado,
+                            _pedido!.estado,
                             style: TextStyle(
-                              color: _getStatusColor(_pedido.estado),
+                              color: _getStatusColor(_pedido!.estado),
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),
@@ -294,24 +402,24 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                     _buildInfoRow(
                       Icons.person,
                       'Cliente',
-                      'ID: ${_pedido.clienteId}',
+                      _pedido!.clienteNombre ?? 'ID: ${_pedido!.clienteId}',
                     ),
                     _buildInfoRow(
                       Icons.calendar_today,
                       'Fecha',
-                      DateFormat('dd/MM/yyyy HH:mm').format(_pedido.fechaCreacion),
+                      DateFormat('dd/MM/yyyy HH:mm').format(_pedido!.fechaCreacion),
                     ),
                     _buildInfoRow(
                       Icons.qr_code_2,
                       'Número de Guía',
-                      _pedido.numeroGuia ?? 'Sin asignar',
+                      _pedido!.numeroGuia ?? 'Sin asignar',
                     ),
                     _buildInfoRow(
                       Icons.local_shipping,
                       'Transportadora',
-                      _pedido.transportadora ?? 'Sin asignar',
+                      _pedido!.transportadora ?? 'Sin asignar',
                     ),
-                    if (_pedido.entregaConfirmadaCliente)
+                    if (_pedido!.entregaConfirmadaCliente)
                       Container(
                         margin: const EdgeInsets.only(top: 12),
                         padding: const EdgeInsets.all(12),
@@ -371,7 +479,7 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                           ),
                         );
                       }).toList(),
-                      onChanged: esAdmin
+                      onChanged: puedeEditar
                           ? (String? newValue) {
                               setState(() {
                                 _currentStatus = newValue!;
@@ -391,7 +499,7 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
               'URL del documento del pedido',
               child: TextField(
                 controller: _linkPedidoController,
-                enabled: esAdmin,
+                enabled: puedeEditar,
                 decoration: InputDecoration(
                   labelText: 'Link de Pedido',
                   border: OutlineInputBorder(
@@ -410,7 +518,7 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
               'URL de la factura del pedido',
               child: TextField(
                 controller: _linkFacturaController,
-                enabled: esAdmin,
+                enabled: puedeEditar,
                 decoration: InputDecoration(
                   labelText: 'Link de Factura',
                   border: OutlineInputBorder(
@@ -447,7 +555,7 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                             child: Text(value),
                           );
                         }).toList(),
-                        onChanged: esAdmin
+                        onChanged: puedeEditar
                             ? (String? newValue) {
                                 setState(() {
                                   _selectedTransporter = newValue;
@@ -462,7 +570,7 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                   // Número de Guía
                   TextField(
                     controller: _guideNumberController,
-                    enabled: esAdmin,
+                    enabled: puedeEditar,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: 'Número de Guía *',
@@ -482,30 +590,39 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
             // 5. Código QR
             _buildSection(
               '5. Código QR para Confirmación',
-              'Código para confirmar entrega al cliente',
+              'Se genera automáticamente',
               child: TextField(
                 controller: _codigoQRController,
-                enabled: esAdmin,
+                readOnly: true,
                 decoration: InputDecoration(
-                  labelText: 'Código QR',
+                  labelText: 'Código QR (Auto-generado)',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  hintText: 'QR1234567890',
+                  filled: true,
+                  fillColor: Colors.grey.shade100,
+                  hintText: 'Se genera al asignar transportadora',
                   prefixIcon: const Icon(Icons.qr_code),
+                  suffixIcon: _codigoQRController?.text.isNotEmpty ?? false
+                      ? const Icon(Icons.check_circle, color: successColor)
+                      : null,
+                  helperText: _codigoQRController?.text.isEmpty ?? true
+                      ? 'Se creará automáticamente'
+                      : null,
+                  helperStyle: TextStyle(color: Colors.blue.shade700),
                 ),
               ),
             ),
             const SizedBox(height: 24),
 
             // Botón para actualizar
-            if (esAdmin)
+            if (puedeEditar)
               SizedBox(
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton.icon(
-                  onPressed: _isLoading ? null : _actualizarPedido,
-                  icon: _isLoading
+                  onPressed: _isSaving ? null : _actualizarPedido,
+                  icon: _isSaving
                       ? const SizedBox(
                           width: 20,
                           height: 20,
@@ -516,7 +633,7 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
                         )
                       : const Icon(Icons.save_outlined),
                   label: Text(
-                    _isLoading ? 'Guardando...' : 'Guardar Cambios',
+                    _isSaving ? 'Guardando...' : 'Guardar Cambios',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,

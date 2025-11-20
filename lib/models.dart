@@ -94,6 +94,7 @@ class Usuario {
 class Pedido {
   final int id;
   final int clienteId;
+  final String? clienteNombre;  // Nombre del cliente (opcional)
   final String? numeroGuia;  // Puede ser null si aún no se asigna
   final String? transportadora;  // Puede ser null si aún no se asigna
   final String? linkPedido;
@@ -106,6 +107,7 @@ class Pedido {
   Pedido({
     required this.id,
     required this.clienteId,
+    this.clienteNombre,
     this.numeroGuia,
     this.transportadora,
     this.linkPedido,
@@ -117,6 +119,7 @@ class Pedido {
   });
 
   Pedido copyWith({
+    String? clienteNombre,
     String? numeroGuia,
     String? transportadora,
     String? linkPedido,
@@ -128,6 +131,7 @@ class Pedido {
     return Pedido(
       id: id,
       clienteId: clienteId,
+      clienteNombre: clienteNombre ?? this.clienteNombre,
       numeroGuia: numeroGuia ?? this.numeroGuia,
       transportadora: transportadora ?? this.transportadora,
       linkPedido: linkPedido ?? this.linkPedido,
@@ -154,6 +158,7 @@ class Pedido {
     return Pedido(
       id: json['id'],
       clienteId: json['cliente_id'],
+      clienteNombre: json['cliente_nombre'],  // Opcional, puede venir del backend
       numeroGuia: json['numero_guia'] ?? '',
       transportadora: json['transportadora_nombre'] ?? json['transportadora'] ?? 'Sin transportadora',
       linkPedido: json['link_pedido'],

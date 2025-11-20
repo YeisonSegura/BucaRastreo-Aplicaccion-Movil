@@ -356,21 +356,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       widgetOptions = <Widget>[
         AdminSellerHomeScreen(usuario: widget.usuario),
         OrderCreationScreen(usuario: widget.usuario),
-        const ClientHelpScreen(),
+        ClientHelpScreen(usuario: widget.usuario),
         ClientSettingsScreen(usuario: widget.usuario),
       ];
     } else if (widget.usuario.rol == 'vendedor') {
       widgetOptions = <Widget>[
         SellerHomeScreen(usuario: widget.usuario),
         OrderCreationScreen(usuario: widget.usuario),
-        const ClientHelpScreen(),
+        ClientHelpScreen(usuario: widget.usuario),
         ClientSettingsScreen(usuario: widget.usuario),
       ];
     } else {
       widgetOptions = <Widget>[
         ClientHomeScreen(usuario: widget.usuario),
         ClientActivitiesScreen(usuario: widget.usuario),
-        const ClientHelpScreen(),
+        ClientHelpScreen(usuario: widget.usuario),
         ClientSettingsScreen(usuario: widget.usuario),
       ];
     }

@@ -21,6 +21,7 @@ class _OrderCreationScreenState extends State<OrderCreationScreen> {
 
   Usuario? _clienteSeleccionado;
   List<Usuario> _clientes = [];
+  bool _isCreating = false; // Protección contra múltiples peticiones
 
   @override
   void initState() {
@@ -142,48 +143,103 @@ class _OrderCreationScreenState extends State<OrderCreationScreen> {
             const SizedBox(height: 40),
 
             // Botón de Confirmación
-            ElevatedButton(
-              onPressed: _clienteSeleccionado == null ? null : () async {
-                if (_direccionController.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Por favor ingrese la dirección de entrega')),
-                  );
-                  return;
-                }
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: (_clienteSeleccionado == null || _isCreating) ? null : () async {
+                  // Prevenir múltiples clicks
+                  if (_isCreating) return;
 
-                final apiService = ApiService();
-                final nuevoPedidoId = await apiService.crearPedido(
-                  clienteId: _clienteSeleccionado!.id,
-                  numeroGuia: '',
-                  transportadora: 'Copetran',
-                  linkPedido: _linkPedidoController.text.trim().isEmpty ? null : _linkPedidoController.text.trim(),
-                );
+                  if (_direccionController.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Por favor ingrese la dirección de entrega')),
+                    );
+                    return;
+                  }
 
-                if (nuevoPedidoId != null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Pedido #$nuevoPedidoId creado con éxito'),
-                      backgroundColor: successColor,
-                    ),
-                  );
-                  // Volver a la pantalla anterior
-                  Navigator.pop(context);
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Error al crear el pedido'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  setState(() {
+                    _isCreating = true;
+                  });
+
+                  try {
+                    final apiService = ApiService();
+                    final nuevoPedidoId = await apiService.crearPedido(
+                      clienteId: _clienteSeleccionado!.id,
+                      ciudadDestino: _clienteSeleccionado!.ciudad ?? 'No especificada',
+                      direccionEntrega: _direccionController.text.trim(),
+                      linkPedido: _linkPedidoController.text.trim().isEmpty
+                          ? null
+                          : _linkPedidoController.text.trim(),
+                    );
+
+                    if (!mounted) return;
+
+                    if (nuevoPedidoId != null) {
+                      // Pedido creado con éxito - regresar inmediatamente
+                      Navigator.of(context).pop(nuevoPedidoId);
+                    } else {
+                      // Error al crear el pedido
+                      setState(() {
+                        _isCreating = false;
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Error al crear el pedido. Verifica que todos los datos sean correctos.'),
+                          backgroundColor: Colors.red,
+                          duration: Duration(seconds: 3),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    print('❌ Error al crear pedido: $e');
+
+                    if (!mounted) return;
+
+                    setState(() {
+                      _isCreating = false;
+                    });
+
+                    // Detectar error específico de contador duplicado
+                    String errorMsg = 'Error al crear el pedido. Intenta nuevamente.';
+                    if (e.toString().contains('Duplicate entry') ||
+                        e.toString().contains('duplicado')) {
+                      errorMsg = 'Error: Número de pedido duplicado. Contacta al administrador para arreglar el contador.';
+                    }
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(errorMsg),
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 4),
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: _isCreating
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Text('Creando pedido...', style: TextStyle(fontSize: 16)),
+                        ],
+                      )
+                    : const Text('Crear Pedido', style: TextStyle(fontSize: 18)),
               ),
-              child: const Text('Crear Pedido', style: TextStyle(fontSize: 18)),
             ),
           ],
         ),

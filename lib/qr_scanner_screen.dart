@@ -62,37 +62,81 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       // Pausar la cámara mientras procesamos
       await controller?.pauseCamera();
 
+      // Validar formato del código QR antes de enviarlo
+      if (codigo.isEmpty || codigo.length < 5) {
+        if (!mounted) return;
+        _mostrarResultado(
+          false,
+          'Código inválido',
+          'El código QR escaneado no tiene un formato válido. Por favor, intenta de nuevo.',
+        );
+        return;
+      }
+
+      print('🔍 Validando código QR: $codigo');
+
+      final headers = authService.getAuthHeaders();
+      headers['Content-Type'] = 'application/json';
+
       final response = await http.post(
         Uri.parse('${AuthService.baseUrl}/api/qr/validar'),
-        headers: authService.getAuthHeaders(),
-        body: jsonEncode({'codigo': codigo}),
-      ).timeout(const Duration(seconds: 10));
+        headers: headers,
+        body: jsonEncode({'codigo': codigo}), // Backend espera 'codigo'
+      ).timeout(const Duration(seconds: 15));
 
-      final data = jsonDecode(response.body);
+      print('📥 Respuesta del servidor: ${response.statusCode}');
+      print('📄 Cuerpo de respuesta: ${response.body}');
 
       if (!mounted) return;
 
-      if (response.statusCode == 200 && data['success'] == true) {
-        // QR válido, confirmación exitosa
-        _mostrarResultado(
-          true,
-          '¡Entrega confirmada!',
-          'Tu pedido ${data['pedido']['numero_pedido']} ha sido confirmado exitosamente.',
-        );
-      } else {
-        // Error al validar QR
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        if (data['success'] == true) {
+          // QR válido, confirmación exitosa
+          final pedidoInfo = data['pedido'];
+          _mostrarResultado(
+            true,
+            '¡Entrega confirmada!',
+            'Tu pedido #${pedidoInfo['id']} ha sido confirmado exitosamente.\n\n'
+                'Guía: ${pedidoInfo['numero_guia'] ?? 'N/A'}',
+          );
+        } else {
+          // Error devuelto por el backend
+          _mostrarResultado(
+            false,
+            'Error de validación',
+            data['error'] ?? data['message'] ?? 'No se pudo validar el código QR',
+          );
+        }
+      } else if (response.statusCode == 404) {
         _mostrarResultado(
           false,
-          'Error',
-          data['error'] ?? 'No se pudo validar el código QR',
+          'Código no encontrado',
+          'El código QR escaneado no corresponde a ningún pedido activo.',
+        );
+      } else {
+        final data = jsonDecode(response.body);
+        _mostrarResultado(
+          false,
+          'Error del servidor',
+          data['error'] ?? data['message'] ?? 'Error al validar el código QR. Intenta nuevamente.',
         );
       }
+    } on FormatException {
+      if (!mounted) return;
+      _mostrarResultado(
+        false,
+        'Error de formato',
+        'La respuesta del servidor no es válida. Por favor, contacta a soporte.',
+      );
     } catch (e) {
+      print('❌ Error al validar QR: $e');
       if (!mounted) return;
       _mostrarResultado(
         false,
         'Error de conexión',
-        'No se pudo conectar con el servidor. Intenta nuevamente.',
+        'No se pudo conectar con el servidor. Verifica tu conexión a internet e intenta nuevamente.',
       );
     }
   }
@@ -217,34 +261,41 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
             flex: 1,
             child: Container(
               color: Colors.white,
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.qr_code_scanner,
-                    size: 48,
-                    color: primaryColor,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Coloca el código QR dentro del marco',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.qr_code_scanner,
+                      size: 40,
+                      color: primaryColor,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'El código QR debe estar pegado en tu paquete',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Coloca el código QR dentro del marco',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'El código QR debe estar pegado en tu paquete',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

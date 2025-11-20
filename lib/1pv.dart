@@ -75,14 +75,33 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline),
-            onPressed: () {
+            onPressed: () async {
               // Navegar a la pantalla de Creación de Pedidos
-              Navigator.push(
+              final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => OrderCreationScreen(usuario: widget.usuario),
                 ),
-              ).then((_) => _cargarPedidos());
+              );
+
+              // Si se creó un pedido exitosamente (result contiene el ID)
+              if (result != null && result is int && mounted) {
+                // Mostrar mensaje de éxito
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Pedido #$result creado exitosamente'),
+                    backgroundColor: successColor,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+
+                // Recargar la lista después del frame actual
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _cargarPedidos();
+                  }
+                });
+              }
             },
             tooltip: 'Crear Nuevo Pedido',
           ),

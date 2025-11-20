@@ -1,0 +1,28 @@
+mire en la pantalla de inicio despues de loguearse  en cleinte necesito que quites  o elimines el boton de buscar pedido por guia y el de scanear qr cambialo por confirmar recepcion que hacelo mismoque escanear qr, y elimine crear pedido . en centro de ayuda que haga como un tipo de de chat donde el cleinte pueda escribir y que esto le llegue a el administardor y que este pueda responder, ademas crea los archivos para que puedan ver las condiciones y politicas de la privacidad y tambien informacion de la plicacion, necesito que me deje al pelo lo de cambiar de contraseña eso por parte del cliente.
+
+
+
+para la parte de admin:
+
+- arreglar que salga y funcione la parte de resumen de ordenes 
+
+- en pedidos activos toca que me los coloque en orden descendente que por ejemplo el pedido de ide 5 quede de primero, de segundo el id 4 y asi suscesivamnete 
+
+- arreglame todos los errores de desbordamiento 
+
+- cuando el admin dentra a un pedido que ya tinee guia y transportadora asiganda debe solo mostrame como va el pedido y ya no me debe e dejar editar nada mas del pedido, ni cambiarle etdo ni nada por que se supone que de ahi para delante ya es de la trasportadora y cliente el admin no tiene nada que ver 
+
+- y necesito que me arregle que cuando el admin valla a seleccionar transportadoras solo tenga tres, copetran, cotrasmagdalena, trasmoralar 
+
+-nescito que me arregles todo y me lo deje bine melo.
+
+-necesito que me pongas al pelo lo de crrear pedido por parte del admin recuerde que  lo de el qr se genera solo cuando se entrea transportadora 
+
+
+
+ahi estan todas las  rutas que se usan para conectarse al backend, y ademas necesito que me arregles lo de las notificaciones en segundo plano 
+
+tamnien necesito que el escaner lea bien lo que teine el qur y lo valide bien al tiro 
+
+
+

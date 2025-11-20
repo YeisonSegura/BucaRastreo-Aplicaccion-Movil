@@ -5,7 +5,20 @@
       "Bash(flutter run:*)",
       "Bash(flutter pub:*)",
       "Bash(dir:*)",
-      "Bash(flutter clean:*)"
+      "Bash(flutter clean:*)",
+      "Bash(git fetch:*)",
+      "Bash(git pull:*)",
+      "Bash(flutter devices:*)",
+      "Bash(flutter doctor:*)",
+      "Bash(timeout /t 10)",
+      "Bash(tee:*)",
+      "Bash(timeout 20 cmd:*)",
+      "Bash(nul)",
+      "Bash(ping:*)",
+      "Bash(curl:*)",
+      "Bash(timeout:*)",
+      "Bash(taskkill:*)",
+      "Bash(findstr:*)"
     ],
     "deny": [],
     "ask": []

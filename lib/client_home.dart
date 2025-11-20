@@ -72,53 +72,19 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             ),
             const SizedBox(height: 24),
 
-            // Botones con ancho limitado y centrados
+            // Botón con ancho limitado y centrado
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 300),
                 child: Column(
                   children: [
-                    // Botón de Realizar un Pedido
+                    // Botón de Confirmar Recepción
                     _ActionButton(
                       text:
                           AppLocalizations.of(
                             context,
-                          )?.translate('create_order') ??
-                          'Crear Pedido',
-                      color: successColor,
-                      onPressed: () {
-                        // TODO: Navegar a pantalla de crear pedido
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // ⭐ NUEVO: Botón de Buscar Pedido
-                    _ActionButton(
-                      text:
-                          AppLocalizations.of(
-                            context,
-                          )?.translate('search_by_tracking') ??
-                          'Buscar pedido por guía',
-                      color: primaryColor,
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                SearchTrackingScreen(usuario: widget.usuario),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // ⭐ NUEVO: Botón de Escanear QR
-                    _ActionButton(
-                      text:
-                          AppLocalizations.of(
-                            context,
-                          )?.translate('scan_qr') ??
-                          'Escanear código QR',
+                          )?.translate('confirm_reception') ??
+                          'Confirmar Recepción',
                       color: successColor,
                       onPressed: () async {
                         final result = await Navigator.push(
@@ -127,7 +93,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                             builder: (_) => const QRScannerScreen(),
                           ),
                         );
-                        // Si el escaneo fue exitoso, se podría refrescar la lista
+                        // Si el escaneo fue exitoso, refrescar la lista
                         if (result == true) {
                           _cargarPedidos(); // Recargar pedidos del backend
                         }
@@ -327,22 +293,27 @@ class _OrderTile extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.local_shipping_outlined,
-                        color: primaryColor.withValues(alpha: 0.7),
-                        size: 24,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Pedido $orderId',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.local_shipping_outlined,
+                          color: primaryColor.withValues(alpha: 0.7),
+                          size: 24,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Pedido $orderId',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Icon(
                     Icons.arrow_forward_ios,
@@ -366,12 +337,15 @@ class _OrderTile extends StatelessWidget {
                               color: Colors.grey[600],
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              'Guía: ${numeroGuia ?? "Sin asignar"}',
-                              style: TextStyle(
-                                color: Colors.grey[700],
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                            Flexible(
+                              child: Text(
+                                'Guía: ${numeroGuia ?? "Sin asignar"}',
+                                style: TextStyle(
+                                  color: Colors.grey[700],
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -385,11 +359,14 @@ class _OrderTile extends StatelessWidget {
                               color: Colors.grey[600],
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              transportadora ?? "Sin asignar",
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 12,
+                            Flexible(
+                              child: Text(
+                                transportadora ?? "Sin asignar",
+                                style: TextStyle(
+                                  color: Colors.grey[600],
+                                  fontSize: 12,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],

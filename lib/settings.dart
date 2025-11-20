@@ -9,6 +9,7 @@ import 'login.dart';
 import 'profile.dart';
 import 'notification_service.dart';
 import 'auth_service.dart';
+import 'change_password.dart';
 
 // ------------------------------------------
 // CLIENTE: AJUSTES (ClientSettingsScreen)
@@ -615,6 +616,19 @@ class ManageAccountScreen extends StatelessWidget {
             title: loc.translate('change_city'),
             subtitle: usuario.ciudad ?? loc.translate('not_registered'),
             onTap: () => _showChangeCityDialog(context),
+          ),
+          _ManageAccountTile(
+            icon: Icons.lock_reset,
+            title: 'Cambiar contraseña',
+            subtitle: 'Actualiza tu contraseña de acceso',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChangePasswordScreen(usuario: usuario),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 30),
           Text(

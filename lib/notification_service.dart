@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -108,23 +109,41 @@ class NotificationService {
     required String title,
     required String body,
     String? payload,
+    bool highPriority = true,
   }) async {
-    const androidDetails = AndroidNotificationDetails(
+    final androidDetails = AndroidNotificationDetails(
       'default_channel',
       'Notificaciones Generales',
       channelDescription: 'Canal para notificaciones generales de la aplicación',
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: highPriority ? Importance.high : Importance.defaultImportance,
+      priority: highPriority ? Priority.high : Priority.defaultPriority,
       showWhen: true,
+      enableVibration: true,
+      playSound: true,
+      // Configuraciones adicionales para notificaciones en segundo plano
+      enableLights: true,
+      ledColor: const Color(0xFF3F51B5),
+      ledOnMs: 1000,
+      ledOffMs: 500,
+      // Permitir que la notificación se muestre incluso si la app está en segundo plano
+      visibility: NotificationVisibility.public,
+      // Evitar que la notificación sea descartada al tocarla
+      autoCancel: true,
+      ongoing: false,
+      // Categoría para Android
+      category: AndroidNotificationCategory.status,
     );
 
     const iosDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
       presentSound: true,
+      // Configuraciones adicionales para iOS
+      badgeNumber: 1,
+      threadIdentifier: 'default',
     );
 
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
     );
@@ -148,12 +167,52 @@ class NotificationService {
     required String status,
     required String message,
   }) async {
-    await showNotification(
-      id: orderId,
-      title: '📦 Actualización de Pedido #$orderId',
-      body: message,
+    // Usar canal específico para pedidos con alta prioridad
+    const androidDetails = AndroidNotificationDetails(
+      'orders_channel',
+      'Actualizaciones de Pedidos',
+      channelDescription: 'Notificaciones sobre el estado de tus pedidos',
+      importance: Importance.max,
+      priority: Priority.max,
+      showWhen: true,
+      enableVibration: true,
+      playSound: true,
+      enableLights: true,
+      ledColor: Color(0xFF4CAF50),
+      ledOnMs: 1000,
+      ledOffMs: 500,
+      visibility: NotificationVisibility.public,
+      category: AndroidNotificationCategory.status,
+      // Hacer que la notificación sea persistente hasta que el usuario la descarte
+      autoCancel: true,
+      // Agrupar notificaciones de pedidos
+      groupKey: 'orders_group',
+    );
+
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+      badgeNumber: 1,
+      threadIdentifier: 'orders',
+    );
+
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+
+    await _notifications.show(
+      orderId,
+      '📦 Actualización de Pedido #$orderId',
+      message,
+      details,
       payload: 'order_$orderId',
     );
+
+    if (kDebugMode) {
+      print('🔔 Notificación de pedido enviada: #$orderId - $status');
+    }
   }
 
   /// Muestra notificación de bienvenida
@@ -193,5 +252,68 @@ class NotificationService {
   /// Obtiene las notificaciones pendientes
   Future<List<PendingNotificationRequest>> getPendingNotifications() async {
     return await _notifications.pendingNotificationRequests();
+  }
+
+  /// Crea un canal de notificación personalizado (Android)
+  Future<void> createNotificationChannel({
+    required String channelId,
+    required String channelName,
+    required String channelDescription,
+    Importance importance = Importance.high,
+  }) async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final androidPlugin = _notifications.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+
+      if (androidPlugin != null) {
+        final channel = AndroidNotificationChannel(
+          channelId,
+          channelName,
+          description: channelDescription,
+          importance: importance,
+          playSound: true,
+          enableVibration: true,
+          enableLights: true,
+          ledColor: const Color(0xFF3F51B5),
+        );
+
+        await androidPlugin.createNotificationChannel(channel);
+
+        if (kDebugMode) {
+          print('✅ Canal de notificación creado: $channelName');
+        }
+      }
+    }
+  }
+
+  /// Inicializar canales personalizados para diferentes tipos de notificaciones
+  Future<void> initializeChannels() async {
+    // Canal para actualizaciones de pedidos
+    await createNotificationChannel(
+      channelId: 'orders_channel',
+      channelName: 'Actualizaciones de Pedidos',
+      channelDescription: 'Notificaciones sobre el estado de tus pedidos',
+      importance: Importance.max,
+    );
+
+    // Canal para mensajes y soporte
+    await createNotificationChannel(
+      channelId: 'messages_channel',
+      channelName: 'Mensajes y Soporte',
+      channelDescription: 'Notificaciones de mensajes del equipo de soporte',
+      importance: Importance.high,
+    );
+
+    // Canal para notificaciones generales
+    await createNotificationChannel(
+      channelId: 'default_channel',
+      channelName: 'Notificaciones Generales',
+      channelDescription: 'Canal para notificaciones generales de la aplicación',
+      importance: Importance.defaultImportance,
+    );
+
+    if (kDebugMode) {
+      print('✅ Todos los canales de notificación inicializados');
+    }
   }
 }

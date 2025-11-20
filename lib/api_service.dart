@@ -26,6 +26,16 @@ class ApiService {
     };
   }
 
+  // Manejar respuestas HTTP y errores de autenticación
+  Future<void> _handleAuthError(http.Response response) async {
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      // Token inválido o expirado, cerrar sesión
+      print('❌ Error HTTP ${response.statusCode}: ${response.body}');
+      await _authService.logout();
+      // La app debería redireccionar al login automáticamente
+    }
+  }
+
   // ============================================================================
   // PEDIDOS
   // ============================================================================
@@ -38,6 +48,9 @@ class ApiService {
         Uri.parse('$baseUrl/api/pedidos'),
         headers: headers,
       );
+
+      // Manejar errores de autenticación
+      await _handleAuthError(response);
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
@@ -96,39 +109,67 @@ class ApiService {
   // Crear un nuevo pedido
   Future<int?> crearPedido({
     required int clienteId,
-    required String numeroGuia,
-    required String transportadora,
+    required String ciudadDestino,
+    required String direccionEntrega,
     String? linkPedido,
+    String? observaciones,
   }) async {
     try {
       final headers = await _getHeaders();
+      final body = <String, dynamic>{
+        'cliente_id': clienteId,
+        'ciudad_destino': ciudadDestino,
+        'direccion_entrega': direccionEntrega,
+      };
+
+      if (linkPedido != null && linkPedido.isNotEmpty) {
+        body['link_pedido'] = linkPedido;
+      }
+      if (observaciones != null && observaciones.isNotEmpty) {
+        body['observaciones'] = observaciones;
+      }
+
+      print('📝 === CREANDO NUEVO PEDIDO ===');
+      print('📤 URL: $baseUrl/api/pedidos');
+      print('📤 Body: $body');
+
       final response = await http.post(
         Uri.parse('$baseUrl/api/pedidos'),
         headers: headers,
-        body: json.encode({
-          'cliente_id': clienteId,
-          'numero_guia': numeroGuia,
-          'transportadora': transportadora,
-          'link_pedido': linkPedido,
-        }),
-      );
+        body: json.encode(body),
+      ).timeout(const Duration(seconds: 30));
 
-      if (response.statusCode == 201) {
+      print('📥 Status Code: ${response.statusCode}');
+      print('📥 Response Body: ${response.body}');
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
         final data = json.decode(response.body);
-        // ✅ CORREGIDO: Validar success y existencia de pedido_id
-        if (data['success'] == true && data['pedido_id'] != null) {
-          return data['pedido_id'] as int;
+        if (data['success'] == true && data['pedido'] != null) {
+          final pedidoId = data['pedido']['id'] as int;
+          print('✅ Pedido creado exitosamente. ID: $pedidoId');
+          return pedidoId;
+        } else {
+          print('❌ Backend retornó success=false o pedido=null');
         }
+      } else {
+        print('❌ Error HTTP ${response.statusCode}');
       }
-      print('Error al crear pedido: ${response.body}');
+      print('❌ Error al crear pedido: ${response.body}');
       return null;
     } catch (e) {
-      print('Error en crearPedido: $e');
+      print('❌ Error en crearPedido: $e');
       return null;
     }
   }
 
   // Actualizar estado de un pedido
+  // Mapa de transportadoras (nombre -> ID)
+  static const Map<String, int> _transportadorasMap = {
+    'Copetran': 1,
+    'Cotrasmagdalena': 2,
+    'Trasmoralar': 3,
+  };
+
   Future<bool> actualizarEstadoPedido({
     required int pedidoId,
     required String nuevoEstado,
@@ -139,29 +180,58 @@ class ApiService {
     String? codigoQR,
   }) async {
     try {
+      print('🔄 === INICIANDO ACTUALIZACIÓN DE PEDIDO ===');
+      print('📋 Pedido ID: $pedidoId');
+      print('📊 Nuevo Estado: $nuevoEstado');
+      print('🚚 Transportadora: $transportadora');
+      print('📦 Número Guía: $numeroGuia');
+
       final headers = await _getHeaders();
       final body = <String, dynamic>{
         'nuevo_estado': nuevoEstado,
       };
 
-      if (numeroGuia != null) body['numero_guia'] = numeroGuia;
-      if (transportadora != null) body['transportadora'] = transportadora;
-      if (linkPedido != null) body['link_pedido'] = linkPedido;
-      if (linkFactura != null) body['link_factura'] = linkFactura;
-      if (codigoQR != null) body['codigo_qr'] = codigoQR;
+      if (numeroGuia != null && numeroGuia.isNotEmpty) {
+        body['numero_guia'] = numeroGuia;
+        print('✅ Agregando número de guía: $numeroGuia');
+      }
+
+      // Convertir nombre de transportadora a ID
+      if (transportadora != null && transportadora.isNotEmpty) {
+        final transportadoraId = _transportadorasMap[transportadora];
+        if (transportadoraId != null) {
+          body['transportadora_id'] = transportadoraId;
+          print('✅ Transportadora "$transportadora" → ID: $transportadoraId');
+        } else {
+          print('⚠️ Transportadora "$transportadora" NO encontrada en mapa');
+        }
+      }
+
+      if (linkPedido != null && linkPedido.isNotEmpty) body['link_pedido'] = linkPedido;
+      if (linkFactura != null && linkFactura.isNotEmpty) body['link_factura'] = linkFactura;
+
+      print('📤 URL: $baseUrl/api/pedidos/$pedidoId/estado');
+      print('📤 Body JSON: ${json.encode(body)}');
+      print('📤 Headers: ${headers.keys.join(", ")}');
 
       final response = await http.put(
         Uri.parse('$baseUrl/api/pedidos/$pedidoId/estado'),
         headers: headers,
         body: json.encode(body),
-      );
+      ).timeout(const Duration(seconds: 30));
 
-      // ✅ CORREGIDO: Validar el body de la respuesta
+      print('📥 Status Code: ${response.statusCode}');
+      print('📥 Response Body: ${response.body}');
+
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        return data['success'] == true;
+        final success = data['success'] == true;
+        print(success ? '✅ Actualización EXITOSA' : '❌ Actualización FALLÓ (success=false)');
+        return success;
+      } else {
+        print('❌ Error HTTP ${response.statusCode}: ${response.body}');
+        return false;
       }
-      return false;
     } catch (e) {
       print('Error en actualizarEstadoPedido: $e');
       return false;
@@ -372,18 +442,44 @@ class ApiService {
   Future<List<Usuario>> obtenerClientesVendedor(int vendedorId) async {
     try {
       final headers = await _getHeaders();
+
+      // Verificar si el usuario actual es admin
+      final userRole = _authService.userRole;
+      String endpoint;
+
+      if (userRole == 'admin') {
+        // Admin: traer TODOS los clientes
+        endpoint = '$baseUrl/api/usuarios?rol=cliente&activo=true';
+        print('📋 Admin: cargando todos los clientes');
+      } else {
+        // Vendedor: traer solo sus clientes asignados
+        endpoint = '$baseUrl/api/usuarios/vendedores/$vendedorId/clientes';
+        print('📋 Vendedor $vendedorId: cargando clientes asignados');
+      }
+
       final response = await http.get(
-        Uri.parse('$baseUrl/api/usuarios/vendedores/$vendedorId/clientes'),
+        Uri.parse(endpoint),
         headers: headers,
       );
 
+      // Manejar errores de autenticación
+      await _handleAuthError(response);
+
       if (response.statusCode == 200) {
-        final List<dynamic> data = json.decode(response.body);
-        return data.map((json) => Usuario.fromJson(json)).toList();
+        final Map<String, dynamic> responseData = json.decode(response.body);
+
+        if (responseData['success'] == true) {
+          // El endpoint de admin usa 'usuarios', el de vendedor usa 'clientes'
+          final List<dynamic> data = responseData['usuarios'] ?? responseData['clientes'] ?? [];
+          print('✅ Clientes cargados: ${data.length}');
+          return data.map((json) => Usuario.fromJson(json)).toList();
+        }
       }
+
+      print('⚠️ No se pudieron cargar clientes: ${response.statusCode} - ${response.body}');
       return [];
     } catch (e) {
-      print('Error en obtenerClientesVendedor: $e');
+      print('❌ Error en obtenerClientesVendedor: $e');
       return [];
     }
   }

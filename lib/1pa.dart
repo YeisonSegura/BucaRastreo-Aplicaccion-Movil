@@ -50,22 +50,27 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
   Widget build(BuildContext context) {
     final pedidos = _pedidos;
 
-    // Calcular estadísticas
+    // Calcular estadísticas (estados exactos según backend)
     final nuevos = pedidos
-        .where((p) => p.estado == 'Creado' || p.estado == 'Confirmado')
+        .where((p) => p.estado == 'pendiente' || p.estado == 'recibido')
         .length;
     final enProceso = pedidos
-        .where((p) => p.estado == 'Facturado' || p.estado == 'Separado')
+        .where((p) => p.estado == 'en_proceso' || p.estado == 'facturado')
         .length;
     final enCamino = pedidos
-        .where((p) => p.estado == 'Despachado' || p.estado == 'En Camino')
+        .where((p) =>
+            p.estado == 'entregado_transportadora' ||
+            p.estado == 'en_transito')
         .length;
-    final entregados = pedidos.where((p) => p.estado == 'Entregado').length;
+    final entregados = pedidos.where((p) => p.estado == 'entregado_cliente' || p.estado == 'confirmado_qr').length;
 
-    // Filtrar pedidos activos (no entregados)
+    print('📊 Resumen Admin - Total: ${pedidos.length}, Nuevos: $nuevos, En Proceso: $enProceso, En Camino: $enCamino, Entregados: $entregados');
+
+    // Filtrar pedidos activos (no entregados) y ordenar descendentemente por ID
     final pedidosActivos = pedidos
-        .where((p) => p.estado != 'Entregado')
-        .toList();
+        .where((p) => p.estado != 'entregado_cliente' && p.estado != 'confirmado_qr')
+        .toList()
+      ..sort((a, b) => b.id.compareTo(a.id)); // Orden descendente
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
@@ -75,14 +80,33 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline),
-            onPressed: () {
+            onPressed: () async {
               // Navegar a la pantalla de Creación de Pedidos
-              Navigator.push(
+              final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => OrderCreationScreen(usuario: widget.usuario),
                 ),
-              ).then((_) => _cargarPedidos());
+              );
+
+              // Si se creó un pedido exitosamente (result contiene el ID)
+              if (result != null && result is int && mounted) {
+                // Mostrar mensaje de éxito
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Pedido #$result creado exitosamente'),
+                    backgroundColor: successColor,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+
+                // Recargar la lista después del frame actual
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _cargarPedidos();
+                  }
+                });
+              }
             },
             tooltip: 'Crear Nuevo Pedido',
           ),
@@ -288,12 +312,26 @@ class _AdminOrderTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(Icons.business_center_outlined, color: primaryColor),
         title: Text(
-          'Pedido $orderId - Cliente: $client',
+          'Pedido $orderId',
           style: const TextStyle(fontWeight: FontWeight.bold),
+          overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text('Estado: $status'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              client,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              'Estado: $status',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
         trailing: const Icon(Icons.edit_note_outlined, color: Colors.grey),
         onTap: onTap,
+        isThreeLine: true,
       ),
     );
   }

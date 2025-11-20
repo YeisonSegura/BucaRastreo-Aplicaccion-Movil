@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,16 @@ class AuthService {
 
       if (_token != null && userJson != null) {
         _userData = jsonDecode(userJson);
-        return true; // Hay sesión guardada
+
+        // Validar si el token sigue siendo válido
+        final isValid = await _validateToken();
+        if (!isValid) {
+          // Token inválido o expirado, limpiar sesión
+          await logout();
+          return false;
+        }
+
+        return true; // Hay sesión guardada y válida
       }
 
       return false; // No hay sesión
@@ -47,10 +57,40 @@ class AuthService {
   }
 
   // ============================================================================
+  // VALIDAR TOKEN - Verifica si el token aún es válido
+  // ============================================================================
+  Future<bool> _validateToken() async {
+    if (_token == null) return false;
+
+    try {
+      // Hacer una petición simple al backend para validar el token
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/usuarios/me'),
+        headers: getAuthHeaders(),
+      ).timeout(const Duration(seconds: 5));
+
+      // Si el token es válido, el servidor responde 200
+      if (response.statusCode == 200) {
+        return true;
+      }
+
+      // Si es 401 o 403, el token no es válido
+      return false;
+    } catch (e) {
+      // Si hay error de conexión, asumimos que el token podría ser válido
+      // pero no hay conexión
+      print('Error al validar token: $e');
+      return true; // Permitir uso offline
+    }
+  }
+
+  // ============================================================================
   // LOGIN
   // ============================================================================
   Future<Map<String, dynamic>> login(String email, String password) async {
     try {
+      print('🔐 Intentando login a: $baseUrl/api/auth/login');
+
       final response = await http.post(
         Uri.parse('$baseUrl/api/auth/login'),
         headers: {'Content-Type': 'application/json'},
@@ -60,7 +100,44 @@ class AuthService {
         }),
       ).timeout(const Duration(seconds: 10));
 
-      final data = jsonDecode(response.body);
+      print('📡 Status Code: ${response.statusCode}');
+      print('📄 Response Body: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}');
+
+      // Verificar si el backend está caído (503, 502, etc.)
+      if (response.statusCode == 503 || response.statusCode == 502) {
+        return {
+          'success': false,
+          'error': 'El servidor está temporalmente fuera de servicio. Por favor espera 30 segundos e intenta de nuevo.',
+        };
+      }
+
+      // Verificar si la respuesta está vacía
+      if (response.body.isEmpty) {
+        return {
+          'success': false,
+          'error': 'El servidor retornó una respuesta vacía. Verifica tu conexión a internet.',
+        };
+      }
+
+      // Verificar si la respuesta es HTML (error del servidor)
+      if (response.body.trim().startsWith('<')) {
+        return {
+          'success': false,
+          'error': 'El servidor está teniendo problemas. Por favor intenta de nuevo en unos minutos.',
+        };
+      }
+
+      // Intentar decodificar JSON
+      Map<String, dynamic> data;
+      try {
+        data = jsonDecode(response.body);
+      } catch (e) {
+        print('❌ Error al decodificar JSON: $e');
+        return {
+          'success': false,
+          'error': 'Respuesta inválida del servidor. Por favor intenta de nuevo.',
+        };
+      }
 
       if (response.statusCode == 200 && data['success'] == true) {
         _token = data['token'];
@@ -71,6 +148,7 @@ class AuthService {
         await prefs.setString(_tokenKey, _token!);
         await prefs.setString(_userKey, jsonEncode(_userData));
 
+        print('✅ Login exitoso');
         return {
           'success': true,
           'usuario': _userData,
@@ -78,13 +156,19 @@ class AuthService {
       } else {
         return {
           'success': false,
-          'error': data['error'] ?? 'Error desconocido',
+          'error': data['error'] ?? data['message'] ?? 'Credenciales incorrectas',
         };
       }
-    } catch (e) {
+    } on TimeoutException {
       return {
         'success': false,
-        'error': 'Error de conexión: ${e.toString()}',
+        'error': 'Tiempo de espera agotado. El servidor tardó demasiado en responder. Intenta de nuevo.',
+      };
+    } catch (e) {
+      print('❌ Error en login: $e');
+      return {
+        'success': false,
+        'error': 'No se pudo conectar con el servidor. Verifica tu conexión a internet.',
       };
     }
   }
