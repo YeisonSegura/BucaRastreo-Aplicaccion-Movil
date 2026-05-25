@@ -10,42 +10,58 @@ import 'profile.dart';
 import 'notification_service.dart';
 import 'auth_service.dart';
 import 'change_password.dart';
+import 'api_service.dart';
 
 // ------------------------------------------
 // CLIENTE: AJUSTES (ClientSettingsScreen)
 // ------------------------------------------
-class ClientSettingsScreen extends StatelessWidget {
+class ClientSettingsScreen extends StatefulWidget {
   final Usuario usuario;
   const ClientSettingsScreen({required this.usuario, super.key});
+
+  @override
+  State<ClientSettingsScreen> createState() => _ClientSettingsScreenState();
+}
+
+class _ClientSettingsScreenState extends State<ClientSettingsScreen> {
+  late Usuario usuario;
+
+  @override
+  void initState() {
+    super.initState();
+    usuario = widget.usuario;
+  }
+
+  Future<void> _recargarUsuario() async {
+    try {
+      final apiService = ApiService();
+      final data = await apiService.obtenerUsuarioPorId(usuario.id);
+      if (data != null && mounted) {
+        setState(() => usuario = data);
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('settings')), centerTitle: false),
+      appBar: AppBar(
+        title: Text(loc.translate('settings')),
+        centerTitle: false,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            // Búsqueda (Simulación)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20.0),
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: loc.translate('search'),
-                  prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
-                ),
-              ),
-            ),
-
             Text(
               loc.translate('settings_and_configuration'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+              ),
             ),
             const Divider(),
 
@@ -80,7 +96,11 @@ class ClientSettingsScreen extends StatelessWidget {
             const SizedBox(height: 20),
             Text(
               loc.translate('account'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+              ),
             ),
             const Divider(),
 
@@ -101,13 +121,15 @@ class ClientSettingsScreen extends StatelessWidget {
               icon: Icons.account_circle_outlined,
               title: loc.translate('manage_account'),
               subtitle: loc.translate('manage_your_account'),
-              onTap: () {
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => ManageAccountScreen(usuario: usuario),
                   ),
                 );
+                // Recargar usuario al volver para actualizar subtítulos
+                await _recargarUsuario();
               },
             ),
             _SettingsTile(
@@ -172,8 +194,22 @@ class _SettingsTile extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         leading: Icon(icon, color: color ?? primaryColor),
-        title: Text(title, style: TextStyle(color: color ?? textColor)),
-        subtitle: subtitle != null ? Text(subtitle!) : null,
+        title: Text(
+          title,
+          style: TextStyle(
+            color: color ?? Theme.of(context).textTheme.bodyLarge?.color,
+          ),
+        ),
+        subtitle: subtitle != null
+            ? Text(
+                subtitle!,
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.grey[400]
+                      : Colors.grey[700],
+                ),
+              )
+            : null,
         trailing: const Icon(
           Icons.arrow_forward_ios,
           size: 16,
@@ -207,13 +243,20 @@ class _NotificationsSettingsScreenState
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('notifications')), centerTitle: false),
+      appBar: AppBar(
+        title: Text(loc.translate('notifications')),
+        centerTitle: false,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           Text(
             loc.translate('manage_notifications'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -259,7 +302,11 @@ class _NotificationsSettingsScreenState
           // Sección de prueba de notificaciones
           Text(
             '🔔 Probar Notificaciones',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
@@ -335,7 +382,8 @@ class _NotificationsSettingsScreenState
           OutlinedButton.icon(
             onPressed: () async {
               final notificationService = NotificationService();
-              final pending = await notificationService.getPendingNotifications();
+              final pending = await notificationService
+                  .getPendingNotifications();
 
               if (mounted) {
                 showDialog(
@@ -388,8 +436,22 @@ class _NotificationToggle extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 1,
       child: SwitchListTile(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 13)),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 13,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.grey[400]
+                : Colors.grey[700],
+          ),
+        ),
         value: value,
         activeTrackColor: primaryColor,
         activeThumbColor: Colors.white,
@@ -410,7 +472,7 @@ class LanguageSettingsScreen extends StatefulWidget {
 }
 
 class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
-  String _idiomaSeleccionado = 'Español';
+  late String _idiomaSeleccionado;
 
   final List<Map<String, String>> _idiomas = [
     {'nombre': 'Español', 'codigo': 'es', 'bandera': '🇪🇸'},
@@ -418,21 +480,43 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
   ];
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final currentCode = Provider.of<LanguageProvider>(
+      context,
+      listen: false,
+    ).locale.languageCode;
+    _idiomaSeleccionado = currentCode == 'en' ? 'English' : 'Español';
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('language')), centerTitle: false),
+      appBar: AppBar(
+        title: Text(loc.translate('language')),
+        centerTitle: false,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           Text(
             loc.translate('select_language'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             loc.translate('choose_app_language'),
-            style: const TextStyle(color: Colors.grey, fontSize: 14),
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.grey[400]
+                  : Colors.grey[700],
+              fontSize: 14,
+            ),
           ),
           const Divider(height: 30),
           ..._idiomas.map((idioma) {
@@ -456,24 +540,34 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
                 title: Text(
                   idioma['nombre']!,
                   style: TextStyle(
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? primaryColor : textColor,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? primaryColor
+                        : Theme.of(context).textTheme.bodyLarge?.color,
                   ),
                 ),
-                trailing: isSelected ? Icon(Icons.check_circle, color: primaryColor) : null,
+                trailing: isSelected
+                    ? Icon(Icons.check_circle, color: primaryColor)
+                    : null,
                 onTap: () {
                   setState(() {
                     _idiomaSeleccionado = idioma['nombre']!;
                   });
 
                   // Cambiar el idioma realmente
-                  Provider.of<LanguageProvider>(context, listen: false)
-                      .setLocale(idioma['codigo']!);
+                  Provider.of<LanguageProvider>(
+                    context,
+                    listen: false,
+                  ).setLocale(idioma['codigo']!);
 
                   final loc = AppLocalizations(Locale(idioma['codigo']!));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('${loc.translate('language_changed')} ${idioma['nombre']}'),
+                      content: Text(
+                        '${loc.translate('language_changed')} ${idioma['nombre']}',
+                      ),
                       backgroundColor: successColor,
                       duration: const Duration(seconds: 2),
                     ),
@@ -499,17 +593,33 @@ class ThemeSettingsScreen extends StatefulWidget {
 }
 
 class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
-  String _temaSeleccionado = 'Claro';
-
   final List<Map<String, dynamic>> _temas = [
-    {'nombre': 'Claro', 'icono': Icons.light_mode, 'color': Colors.orange.shade300},
-    {'nombre': 'Oscuro', 'icono': Icons.dark_mode, 'color': Colors.indigo.shade700},
-    {'nombre': 'Sistema', 'icono': Icons.brightness_auto, 'color': Colors.grey.shade600},
+    {
+      'nombre': 'Claro',
+      'icono': Icons.light_mode,
+      'color': Colors.orange.shade300,
+    },
+    {
+      'nombre': 'Oscuro',
+      'icono': Icons.dark_mode,
+      'color': Colors.indigo.shade700,
+    },
+    {
+      'nombre': 'Sistema',
+      'icono': Icons.brightness_auto,
+      'color': Colors.grey.shade600,
+    },
   ];
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final currentThemeName = themeProvider.themeMode == ThemeMode.dark
+        ? 'Oscuro'
+        : themeProvider.themeMode == ThemeMode.light
+        ? 'Claro'
+        : 'Sistema';
     return Scaffold(
       appBar: AppBar(title: Text(loc.translate('theme')), centerTitle: false),
       body: ListView(
@@ -517,23 +627,35 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
         children: [
           Text(
             loc.translate('app_appearance'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             loc.translate('choose_app_theme'),
-            style: const TextStyle(color: Colors.grey, fontSize: 14),
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.grey[400]
+                  : Colors.grey[700],
+              fontSize: 14,
+            ),
           ),
           const Divider(height: 30),
           ..._temas.map((tema) {
-            final isSelected = _temaSeleccionado == tema['nombre'];
+            final isSelected = currentThemeName == tema['nombre'];
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
               elevation: isSelected ? 3 : 1,
               color: isSelected ? primaryColor.withValues(alpha: 0.1) : null,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: isSelected ? primaryColor : Colors.transparent, width: 2),
+                side: BorderSide(
+                  color: isSelected ? primaryColor : Colors.transparent,
+                  width: 2,
+                ),
               ),
               child: ListTile(
                 leading: Container(
@@ -547,19 +669,27 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
                 title: Text(
                   tema['nombre'],
                   style: TextStyle(
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? primaryColor : textColor,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? primaryColor
+                        : Theme.of(context).textTheme.bodyLarge?.color,
                   ),
                 ),
-                trailing: isSelected ? Icon(Icons.check_circle, color: primaryColor) : null,
+                trailing: isSelected
+                    ? Icon(Icons.check_circle, color: primaryColor)
+                    : null,
                 onTap: () {
-                  setState(() {
-                    _temaSeleccionado = tema['nombre'];
-                  });
-                  Provider.of<ThemeProvider>(context, listen: false).setTheme(tema['nombre']);
+                  Provider.of<ThemeProvider>(
+                    context,
+                    listen: false,
+                  ).setTheme(tema['nombre']);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('${loc.translate('theme_changed')} ${tema['nombre']}'),
+                      content: Text(
+                        '${loc.translate('theme_changed')} ${tema['nombre']}',
+                      ),
                       backgroundColor: successColor,
                       duration: const Duration(seconds: 2),
                     ),
@@ -577,32 +707,70 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
 // ==========================================
 // PANTALLA DE ADMINISTRAR CUENTA
 // ==========================================
-class ManageAccountScreen extends StatelessWidget {
+class ManageAccountScreen extends StatefulWidget {
   final Usuario usuario;
   const ManageAccountScreen({required this.usuario, super.key});
+
+  @override
+  State<ManageAccountScreen> createState() => _ManageAccountScreenState();
+}
+
+class _ManageAccountScreenState extends State<ManageAccountScreen> {
+  late Usuario usuario;
+
+  @override
+  void initState() {
+    super.initState();
+    usuario = widget.usuario;
+  }
+
+  Future<void> _recargarUsuario() async {
+    try {
+      final apiService = ApiService();
+      final data = await apiService.obtenerUsuarioPorId(usuario.id);
+      if (data != null && mounted) {
+        setState(() => usuario = data);
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('manage_account')), centerTitle: false),
+      appBar: AppBar(
+        title: Text(loc.translate('manage_account')),
+        centerTitle: false,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           Text(
             loc.translate('account_management'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             loc.translate('manage_account_settings'),
-            style: const TextStyle(color: Colors.grey, fontSize: 14),
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.grey[400]
+                  : Colors.grey[700],
+              fontSize: 14,
+            ),
           ),
           const Divider(height: 30),
           _ManageAccountTile(
             icon: Icons.email_outlined,
             title: loc.translate('change_email'),
-            subtitle: usuario.correo ?? usuario.email ?? loc.translate('not_registered'),
+            subtitle:
+                usuario.correo ??
+                usuario.email ??
+                loc.translate('not_registered'),
             onTap: () => _showChangeEmailDialog(context),
           ),
           _ManageAccountTile(
@@ -618,9 +786,16 @@ class ManageAccountScreen extends StatelessWidget {
             onTap: () => _showChangeCityDialog(context),
           ),
           _ManageAccountTile(
+            icon: Icons.badge_outlined,
+            title: 'Número de Documento',
+            subtitle:
+                usuario.numeroDocumento ?? loc.translate('not_registered'),
+            onTap: () => _showChangeDocumentDialog(context),
+          ),
+          _ManageAccountTile(
             icon: Icons.lock_reset,
-            title: 'Cambiar contraseña',
-            subtitle: 'Actualiza tu contraseña de acceso',
+            title: loc.translate('change_password'),
+            subtitle: loc.translate('change_password_subtitle'),
             onTap: () {
               Navigator.push(
                 context,
@@ -633,27 +808,58 @@ class ManageAccountScreen extends StatelessWidget {
           const SizedBox(height: 30),
           Text(
             loc.translate('danger_zone'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.red,
+            ),
           ),
           const Divider(height: 20),
           Card(
             elevation: 1,
-            color: Colors.red.shade50,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.red.shade900.withOpacity(0.18)
+                : Colors.red.shade50,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Colors.red.shade300),
+              side: BorderSide(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.red.shade700
+                    : Colors.red.shade300,
+              ),
             ),
             child: ListTile(
-              leading: Icon(Icons.delete_forever, color: Colors.red.shade700),
+              leading: Icon(
+                Icons.delete_forever,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.red.shade200
+                    : Colors.red.shade700,
+              ),
               title: Text(
                 loc.translate('delete_account'),
-                style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.red.shade200
+                      : Colors.red.shade700,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               subtitle: Text(
                 loc.translate('permanent_action'),
-                style: const TextStyle(fontSize: 12),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.grey[300]
+                      : Colors.grey[700],
+                ),
               ),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              trailing: Icon(
+                Icons.arrow_forward_ios,
+                size: 16,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.grey[300]
+                    : Colors.grey,
+              ),
               onTap: () => _showDeleteAccountDialog(context),
             ),
           ),
@@ -664,40 +870,46 @@ class ManageAccountScreen extends StatelessWidget {
 
   void _showChangeEmailDialog(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
+    final controller = TextEditingController(
+      text: usuario.correo ?? usuario.email ?? '',
+    );
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(loc.translate('change_email')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              decoration: InputDecoration(
-                labelText: loc.translate('new_email'),
-                border: const OutlineInputBorder(),
-                hintText: usuario.correo ?? usuario.email ?? '',
-              ),
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              loc.translate('verification_code_sent'),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            labelText: loc.translate('new_email'),
+            border: const OutlineInputBorder(),
+          ),
+          keyboardType: TextInputType.emailAddress,
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx),
             child: Text(loc.translate('cancel')),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
+            onPressed: () async {
+              final nuevoEmail = controller.text.trim();
+              if (nuevoEmail.isEmpty || !nuevoEmail.contains('@')) return;
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(ctx);
+              final apiService = ApiService();
+              final ok = await apiService.actualizarUsuario(
+                userId: usuario.id,
+                email: nuevoEmail,
+              );
+              if (ok) await _recargarUsuario();
+              messenger.showSnackBar(
                 SnackBar(
-                  content: Text(loc.translate('code_sent')),
-                  backgroundColor: successColor,
+                  content: Text(
+                    ok
+                        ? 'Correo actualizado exitosamente'
+                        : 'Error al actualizar correo',
+                  ),
+                  backgroundColor: ok ? successColor : Colors.red,
                 ),
               );
             },
@@ -705,7 +917,7 @@ class ManageAccountScreen extends StatelessWidget {
               backgroundColor: primaryColor,
               foregroundColor: Colors.white,
             ),
-            child: Text(loc.translate('send_code')),
+            child: Text(loc.translate('save')),
           ),
         ],
       ),
@@ -714,31 +926,45 @@ class ManageAccountScreen extends StatelessWidget {
 
   void _showChangePhoneDialog(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
+    final controller = TextEditingController(text: usuario.telefono ?? '');
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(loc.translate('change_phone')),
         content: TextField(
+          controller: controller,
           decoration: InputDecoration(
             labelText: loc.translate('new_number'),
             border: const OutlineInputBorder(),
-            hintText: usuario.telefono ?? '3001234567',
+            hintText: '3001234567',
             prefixText: '+57 ',
           ),
           keyboardType: TextInputType.phone,
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx),
             child: Text(loc.translate('cancel')),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
+            onPressed: () async {
+              final nuevoTelefono = controller.text.trim();
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(ctx);
+              final apiService = ApiService();
+              final ok = await apiService.actualizarUsuario(
+                userId: usuario.id,
+                telefono: nuevoTelefono,
+              );
+              if (ok) await _recargarUsuario();
+              messenger.showSnackBar(
                 SnackBar(
-                  content: Text(loc.translate('number_updated')),
-                  backgroundColor: successColor,
+                  content: Text(
+                    ok
+                        ? loc.translate('number_updated')
+                        : 'Error al actualizar teléfono',
+                  ),
+                  backgroundColor: ok ? successColor : Colors.red,
                 ),
               );
             },
@@ -755,38 +981,114 @@ class ManageAccountScreen extends StatelessWidget {
 
   void _showChangeCityDialog(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final ciudades = [
-      'Bucaramanga',
-      'Bogotá',
-      'Medellín',
-      'Cali',
-      'Barranquilla',
-      'Cartagena'
-    ];
+    final controller = TextEditingController(text: usuario.ciudad ?? '');
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(loc.translate('change_city')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: ciudades
-              .map((ciudad) => ListTile(
-                    title: Text(ciudad),
-                    trailing: ciudad == usuario.ciudad
-                        ? Icon(Icons.check, color: primaryColor)
-                        : null,
-                    onTap: () {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${loc.translate('city_changed')} $ciudad'),
-                          backgroundColor: successColor,
-                        ),
-                      );
-                    },
-                  ))
-              .toList(),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Ciudad',
+            border: OutlineInputBorder(),
+            hintText: 'Ej: Bucaramanga',
+            prefixIcon: Icon(Icons.location_city_outlined),
+          ),
+          textCapitalization: TextCapitalization.words,
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(loc.translate('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final nuevaCiudad = controller.text.trim();
+              if (nuevaCiudad.isEmpty) return;
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(ctx);
+              final apiService = ApiService();
+              final ok = await apiService.actualizarUsuario(
+                userId: usuario.id,
+                ciudad: nuevaCiudad,
+              );
+              if (ok) await _recargarUsuario();
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    ok
+                        ? '${loc.translate('city_changed')} $nuevaCiudad'
+                        : 'Error al actualizar ciudad',
+                  ),
+                  backgroundColor: ok ? successColor : Colors.red,
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(loc.translate('save')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showChangeDocumentDialog(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final controller = TextEditingController(
+      text: usuario.numeroDocumento ?? '',
+    );
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Número de Documento'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Número de Documento',
+            border: OutlineInputBorder(),
+            hintText: 'Ej: 1234567890',
+            prefixIcon: Icon(Icons.badge_outlined),
+          ),
+          keyboardType: TextInputType.number,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(loc.translate('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final nuevoDoc = controller.text.trim();
+              if (nuevoDoc.isEmpty) return;
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(ctx);
+              final apiService = ApiService();
+              final ok = await apiService.actualizarUsuario(
+                userId: usuario.id,
+                numeroDocumento: nuevoDoc,
+              );
+              if (ok) await _recargarUsuario();
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    ok
+                        ? 'Documento actualizado exitosamente'
+                        : 'Error al actualizar documento',
+                  ),
+                  backgroundColor: ok ? successColor : Colors.red,
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(loc.translate('save')),
+          ),
+        ],
       ),
     );
   }
@@ -799,7 +1101,11 @@ class ManageAccountScreen extends StatelessWidget {
         title: Text(loc.translate('delete_account_confirm')),
         content: Text(
           loc.translate('delete_warning'),
-          style: const TextStyle(color: Colors.grey),
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.grey[400]
+                : Colors.grey,
+          ),
         ),
         actions: [
           TextButton(
@@ -858,8 +1164,22 @@ class _ManageAccountTile extends StatelessWidget {
           child: Icon(icon, color: primaryColor, size: 24),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: subtitle != null ? Text(subtitle!, style: const TextStyle(fontSize: 13)) : null,
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+        subtitle: subtitle != null
+            ? Text(
+                subtitle!,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.grey[400]
+                      : Colors.grey[700],
+                ),
+              )
+            : null,
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+          color: Colors.grey,
+        ),
         onTap: onTap,
       ),
     );

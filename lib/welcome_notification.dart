@@ -261,29 +261,30 @@ class WelcomeNotificationService {
           ],
         };
 
-      case 'vendedor':
+      case 'bodeguero':
         return {
           'icon': Icons.business_center,
-          'gradientColors': [Colors.blue.shade700, Colors.blue.shade900],
-          'rolLabel': 'VENDEDOR',
+          'gradientColors': [Colors.teal.shade700, Colors.teal.shade900],
+          'rolLabel': 'BODEGUERO',
           'titulo': 'Panel de gestión',
           'mensaje':
-              'Bienvenido a tu espacio de trabajo. Aquí podrás gestionar pedidos de tus clientes de forma eficiente.',
+              'Bienvenido a tu espacio de trabajo. Aquí podrás gestionar pedidos, asignar números de guía y hacer seguimiento de los envíos.',
           'caracteristicas': [
             {
-              'icon': Icons.add_shopping_cart,
-              'titulo': 'Crear pedidos',
-              'descripcion': 'Registra nuevos pedidos para tus clientes',
+              'icon': Icons.pin_outlined,
+              'titulo': 'Asignar guías',
+              'descripcion': 'Registra números de guía para los pedidos',
             },
             {
               'icon': Icons.inventory,
-              'titulo': 'Gestionar órdenes',
-              'descripcion': 'Visualiza y organiza todos tus pedidos',
+              'titulo': 'Gestionar pedidos',
+              'descripcion': 'Visualiza y actualiza el estado de los pedidos',
             },
             {
-              'icon': Icons.analytics,
-              'titulo': 'Estadísticas',
-              'descripcion': 'Monitorea el estado de tus ventas',
+              'icon': Icons.local_shipping_outlined,
+              'titulo': 'Control de envíos',
+              'descripcion':
+                  'Monitorea los pedidos entregados a transportadoras',
             },
           ],
         };

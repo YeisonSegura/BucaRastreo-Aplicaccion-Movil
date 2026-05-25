@@ -26,60 +26,41 @@ class ClientHelpScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16.0),
         children: <Widget>[
           Text(
-            AppLocalizations.of(context)?.translate('help_center') ?? 'Centro de Ayuda',
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor),
+            AppLocalizations.of(context)?.translate('help_center') ??
+                'Centro de Ayuda',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
           ),
           const SizedBox(height: 20),
 
           // Opciones de ayuda
-          _HelpOptionTile(
-            icon: Icons.chat_outlined,
-            title: usuario.rol == 'admin' ? 'Gestión de Chat' : 'Chat de Soporte',
-            subtitle: usuario.rol == 'admin'
-                ? 'Administra conversaciones con clientes'
-                : 'Chatea con nuestro equipo de soporte',
-            onTap: () {
-              // Si es admin, mostrar la gestión de chat; si es cliente, mostrar el chat normal
-              if (usuario.rol == 'admin') {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdminChatManagementScreen(usuario: usuario),
-                  ),
-                );
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => HelpChatScreen(usuario: usuario),
-                  ),
-                );
-              }
-            },
-          ),
+
           _HelpOptionTile(
             icon: Icons.gavel_outlined,
-            title: AppLocalizations.of(context)?.translate('terms_privacy') ?? 'Condiciones y Política de Privacidad',
+            title:
+                AppLocalizations.of(context)?.translate('terms_privacy') ??
+                'Condiciones y Política de Privacidad',
             subtitle: 'Conoce nuestros términos y políticas',
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const PrivacyPolicyScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
               );
             },
           ),
           _HelpOptionTile(
             icon: Icons.info_outline,
-            title: AppLocalizations.of(context)?.translate('app_info') ?? 'Info. de la aplicación',
+            title:
+                AppLocalizations.of(context)?.translate('app_info') ??
+                'Info. de la aplicación',
             subtitle: 'Versión, contacto y más información',
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const AppInfoScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const AppInfoScreen()),
               );
             },
           ),
@@ -121,10 +102,7 @@ class _HelpOptionTile extends StatelessWidget {
         ),
         title: Text(
           title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         subtitle: subtitle != null
             ? Padding(
@@ -133,12 +111,16 @@ class _HelpOptionTile extends StatelessWidget {
                   subtitle!,
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.grey[600],
+                    color: Theme.of(context).textTheme.bodyMedium?.color,
                   ),
                 ),
               )
             : null,
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+        trailing: Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+          color: Theme.of(context).textTheme.bodySmall?.color,
+        ),
         onTap: onTap,
       ),
     );

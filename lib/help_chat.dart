@@ -72,13 +72,15 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
     await Future.delayed(const Duration(milliseconds: 500));
 
     setState(() {
-      _messages.add(ChatMessage(
-        id: _messages.length + 1,
-        mensaje: messageText,
-        esAdmin: false,
-        fechaCreacion: DateTime.now(),
-        nombreRemitente: widget.usuario.nombres,
-      ));
+      _messages.add(
+        ChatMessage(
+          id: _messages.length + 1,
+          mensaje: messageText,
+          esAdmin: false,
+          fechaCreacion: DateTime.now(),
+          nombreRemitente: widget.usuario.nombres,
+        ),
+      );
       _isSending = false;
     });
 
@@ -88,13 +90,16 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
         setState(() {
-          _messages.add(ChatMessage(
-            id: _messages.length + 1,
-            mensaje: 'Gracias por tu mensaje. Un agente te responderá pronto.',
-            esAdmin: true,
-            fechaCreacion: DateTime.now(),
-            nombreRemitente: 'Soporte',
-          ));
+          _messages.add(
+            ChatMessage(
+              id: _messages.length + 1,
+              mensaje:
+                  'Gracias por tu mensaje. Un agente te responderá pronto.',
+              esAdmin: true,
+              fechaCreacion: DateTime.now(),
+              nombreRemitente: 'Soporte',
+            ),
+          );
         });
         _scrollToBottom();
       }
@@ -116,7 +121,7 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,7 +160,7 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
                     'Los mensajes son atendidos por nuestro equipo de soporte',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[800],
+                      color: Theme.of(context).textTheme.bodyMedium?.color,
                     ),
                   ),
                 ),
@@ -184,7 +189,7 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
           // Input de mensaje
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).scaffoldBackgroundColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.05),
@@ -200,7 +205,7 @@ class _HelpChatScreenState extends State<HelpChatScreen> {
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.grey[100],
+                        color: Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: TextField(
@@ -259,18 +264,16 @@ class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final bool isCurrentUser;
 
-  const _MessageBubble({
-    required this.message,
-    required this.isCurrentUser,
-  });
+  const _MessageBubble({required this.message, required this.isCurrentUser});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        mainAxisAlignment:
-            isCurrentUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isCurrentUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!isCurrentUser) ...[
@@ -299,7 +302,7 @@ class _MessageBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey[700],
+                        color: Theme.of(context).textTheme.bodyMedium?.color,
                       ),
                     ),
                   ),
@@ -311,7 +314,7 @@ class _MessageBubble extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isCurrentUser
                         ? primaryColor
-                        : Colors.white,
+                        : Theme.of(context).cardColor,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(20),
                       topRight: const Radius.circular(20),
@@ -329,7 +332,9 @@ class _MessageBubble extends StatelessWidget {
                   child: Text(
                     message.mensaje,
                     style: TextStyle(
-                      color: isCurrentUser ? Colors.white : textColor,
+                      color: isCurrentUser
+                          ? Colors.white
+                          : Theme.of(context).textTheme.bodyLarge?.color,
                       fontSize: 15,
                     ),
                   ),
@@ -340,7 +345,7 @@ class _MessageBubble extends StatelessWidget {
                     _formatTime(message.fechaCreacion),
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.grey[500],
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
                 ),

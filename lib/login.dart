@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:proyectoappmovil/client_home.dart';
 import 'constants.dart';
 import '1pa.dart';
-import '1pv.dart';
+import 'order_creation.dart';
+import '1pb.dart';
 import 'activities.dart';
 import 'help.dart';
 import 'settings.dart';
-import 'order_creation.dart';
 import 'models.dart';
 import 'app_localizations.dart';
 import 'notification_service.dart';
 import 'auth_service.dart';
+import 'forgot_password.dart';
 
 // ------------------------------------------
 // WIDGET DE AUTENTICACIÓN (LOGIN Y SIMULACIÓN DE ROLES)
@@ -150,7 +151,14 @@ class _AuthScreenState extends State<AuthScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ForgotPasswordScreen(),
+                        ),
+                      );
+                    },
                     child: const Text('¿Olvidaste tu contraseña?'),
                   ),
                 ),
@@ -173,89 +181,21 @@ class _AuthScreenState extends State<AuthScreen> {
                           width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         )
                       : const Text(
                           'Ingresar',
                           style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                ),
-                const SizedBox(height: 20),
-
-                const Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Text('o'),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.public_outlined),
-                  label: const Text('Continuar con Google'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.apple),
-                  label: const Text('Continuar con Apple'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-
-                TextButton(
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final resultado = await Navigator.pushNamed(
-                      context,
-                      '/register',
-                    );
-                    if (!mounted) return;
-
-                    if (resultado != null && resultado is Map<String, String>) {
-                      setState(() {
-                        _emailController.text = resultado['email'] ?? '';
-                        _passwordController.text = resultado['password'] ?? '';
-                      });
-
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            '¡Registro exitoso! Ahora puedes iniciar sesión',
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
                           ),
-                          backgroundColor: successColor,
-                          duration: Duration(seconds: 3),
                         ),
-                      );
-                    }
-                  },
-                  child: const Text(
-                    '¿No tienes una cuenta? Regístrate',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: primaryColor,
-                    ),
-                  ),
                 ),
+                const SizedBox(height: 20),
+
                 const SizedBox(height: 20),
               ],
             ),
@@ -302,15 +242,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           label: loc?.translate('settings') ?? 'Ajustes',
         ),
       ];
-    } else if (widget.usuario.rol == 'vendedor') {
+    } else if (widget.usuario.rol == 'bodeguero') {
       return <BottomNavigationBarItem>[
         BottomNavigationBarItem(
           icon: const Icon(Icons.dashboard_outlined),
           label: loc?.translate('management') ?? 'Gestión',
-        ),
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.add_shopping_cart_outlined),
-          label: loc?.translate('create_order') ?? 'Crear Pedido',
         ),
         BottomNavigationBarItem(
           icon: const Icon(Icons.help_outline),
@@ -354,15 +290,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final List<Widget> widgetOptions;
     if (widget.usuario.rol == 'admin') {
       widgetOptions = <Widget>[
-        AdminSellerHomeScreen(usuario: widget.usuario),
+        AdminHomeScreen(
+          usuario: widget.usuario,
+          onCreateOrder: () => setState(() => _selectedIndex = 1),
+        ),
         OrderCreationScreen(usuario: widget.usuario),
         ClientHelpScreen(usuario: widget.usuario),
         ClientSettingsScreen(usuario: widget.usuario),
       ];
-    } else if (widget.usuario.rol == 'vendedor') {
+    } else if (widget.usuario.rol == 'bodeguero') {
       widgetOptions = <Widget>[
-        SellerHomeScreen(usuario: widget.usuario),
-        OrderCreationScreen(usuario: widget.usuario),
+        BodegueroHomeScreen(usuario: widget.usuario),
         ClientHelpScreen(usuario: widget.usuario),
         ClientSettingsScreen(usuario: widget.usuario),
       ];
@@ -379,15 +317,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: Center(child: widgetOptions.elementAt(_selectedIndex)),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              spreadRadius: 2,
-              blurRadius: 10,
-              offset: const Offset(0, -3),
-            ),
-          ],
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(20),
             topRight: Radius.circular(20),
@@ -402,10 +331,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             items: _buildNavBarItems(context),
             currentIndex: _selectedIndex,
             selectedItemColor: primaryColor,
-            unselectedItemColor: Colors.grey,
+            unselectedItemColor:
+                Theme.of(context).brightness == Brightness.light
+                ? Colors.grey
+                : Theme.of(context).textTheme.bodySmall?.color,
             onTap: _onItemTapped,
             type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.white,
+            backgroundColor: Theme.of(context).brightness == Brightness.light
+                ? Colors.white
+                : Theme.of(context).scaffoldBackgroundColor,
             showSelectedLabels: true,
             showUnselectedLabels: true,
           ),

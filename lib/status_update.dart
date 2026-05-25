@@ -4,13 +4,9 @@ import 'constants.dart';
 import 'models.dart';
 import 'api_service.dart';
 
-// ==========================================
-// ADMIN/VENDEDOR: PANTALLA DE ACTUALIZACIÓN DE ESTADO
-// ==========================================
-
 class StatusUpdateScreen extends StatefulWidget {
   final int pedidoId;
-  final Usuario? usuario; // Para verificar si es admin
+  final Usuario? usuario;
   const StatusUpdateScreen({required this.pedidoId, this.usuario, super.key});
 
   @override
@@ -20,32 +16,27 @@ class StatusUpdateScreen extends StatefulWidget {
 class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
   Pedido? _pedido;
   String? _currentStatus;
-  TextEditingController? _linkFacturaController;
-  TextEditingController? _guideNumberController;
-  TextEditingController? _codigoQRController;
-  TextEditingController? _linkPedidoController;
+  bool _isLoading = true;
+  bool _isSaving = false;
 
+  final _guideController = TextEditingController();
+  final _linkFacturaController = TextEditingController();
+  final _linkPedidoController = TextEditingController();
   String? _selectedTransporter;
-  // Estados del backend (deben coincidir exactamente con la BD)
-  final List<String> statusOptions = [
-    'pendiente',
+
+  static const _transporters = ['Copetran', 'Cotrasmagdalena', 'Trasmoralar'];
+  static const _allStates = [
     'recibido',
     'en_proceso',
-    'facturado',
     'entregado_transportadora',
     'en_transito',
     'entregado_cliente',
-    'confirmado_qr',
   ];
-
-  final List<String> _transporterOptions = [
-    'Copetran',
-    'Cotrasmagdalena',
-    'Trasmoralar',
+  static const _statesBodeguero = [
+    'en_proceso',
+    'entregado_transportadora',
+    'en_transito',
   ];
-
-  bool _isLoading = true;
-  bool _isSaving = false;
 
   @override
   void initState() {
@@ -53,659 +44,665 @@ class _StatusUpdateScreenState extends State<StatusUpdateScreen> {
     _cargarPedido();
   }
 
-  Future<void> _cargarPedido() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    final apiService = ApiService();
-    final pedido = await apiService.obtenerPedidoPorId(widget.pedidoId);
-
-    if (pedido == null) {
-      // Si no existe, crear uno temporal (esto no debería pasar)
-      setState(() {
-        _pedido = Pedido(
-          id: widget.pedidoId,
-          clienteId: 0,
-          numeroGuia: '',
-          transportadora: 'Copetran',
-          estado: 'pendiente',
-          fechaCreacion: DateTime.now(),
-        );
-        _currentStatus = _pedido!.estado;
-        _linkFacturaController = TextEditingController(text: _pedido!.linkFactura ?? '');
-        _linkPedidoController = TextEditingController(text: _pedido!.linkPedido ?? '');
-        _guideNumberController = TextEditingController(text: _pedido!.numeroGuia);
-        _codigoQRController = TextEditingController(text: _pedido!.codigoQR ?? '');
-        // Validar que la transportadora esté en la lista de opciones
-        _selectedTransporter = _transporterOptions.contains(_pedido!.transportadora)
-            ? _pedido!.transportadora
-            : null;
-        _isLoading = false;
-      });
-    } else {
-      // Si el pedido no tiene el nombre del cliente, cargarlo
-      Pedido pedidoConNombre = pedido;
-      if (pedido.clienteNombre == null || pedido.clienteNombre!.isEmpty) {
-        final cliente = await apiService.obtenerUsuarioPorId(pedido.clienteId);
-        if (cliente != null) {
-          pedidoConNombre = pedido.copyWith(clienteNombre: cliente.nombres);
-        }
-      }
-
-      setState(() {
-        _pedido = pedidoConNombre;
-        _currentStatus = _pedido!.estado;
-        _linkFacturaController = TextEditingController(text: _pedido!.linkFactura ?? '');
-        _linkPedidoController = TextEditingController(text: _pedido!.linkPedido ?? '');
-        _guideNumberController = TextEditingController(text: _pedido!.numeroGuia);
-        _codigoQRController = TextEditingController(text: _pedido!.codigoQR ?? '');
-        // Validar que la transportadora esté en la lista de opciones
-        _selectedTransporter = (_pedido!.transportadora != null &&
-                                 _transporterOptions.contains(_pedido!.transportadora))
-            ? _pedido!.transportadora
-            : null;
-        _isLoading = false;
-      });
-    }
-  }
-
   @override
   void dispose() {
-    _linkFacturaController?.dispose();
-    _linkPedidoController?.dispose();
-    _guideNumberController?.dispose();
-    _codigoQRController?.dispose();
+    _guideController.dispose();
+    _linkFacturaController.dispose();
+    _linkPedidoController.dispose();
     super.dispose();
   }
 
-  void _actualizarPedido() async {
-    // Prevenir múltiples clicks
-    if (_isSaving) return;
-    if (_pedido == null || _currentStatus == null) return;
+  bool get _esAdmin => widget.usuario?.rol == 'admin';
+  bool get _esBodeguero => widget.usuario?.rol == 'bodeguero';
 
-    // Verificar si es admin
-    if (widget.usuario != null && widget.usuario!.rol != 'admin') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Solo el administrador puede actualizar el estado de los pedidos'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    // Validar número de guía y transportadora SOLO si se está pasando a "entregado_transportadora" o posterior
-    final estadosQueRequierenGuia = ['entregado_transportadora', 'en_transito', 'entregado_cliente', 'confirmado_qr'];
-
-    if (estadosQueRequierenGuia.contains(_currentStatus)) {
-      if (_guideNumberController == null || _guideNumberController!.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('El número de guía es obligatorio para este estado'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
-
-      if (_selectedTransporter == null || _selectedTransporter!.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Selecciona una transportadora para este estado'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
-    }
-
-    setState(() {
-      _isSaving = true;
-    });
-
-    try {
-      final apiService = ApiService();
-
-      // Actualizar pedido con todos los datos
-      // NOTA: El código QR NO se envía, se genera automáticamente en el backend
-      final exito = await apiService.actualizarEstadoPedido(
-        pedidoId: widget.pedidoId,
-        nuevoEstado: _currentStatus!,
-        numeroGuia: _guideNumberController?.text.trim(),
-        transportadora: _selectedTransporter,
-        linkPedido: _linkPedidoController?.text.trim().isEmpty ?? true
-            ? null
-            : _linkPedidoController!.text.trim(),
-        linkFactura: _linkFacturaController?.text.trim().isEmpty ?? true
-            ? null
-            : _linkFacturaController!.text.trim(),
-        // codigoQR se genera automáticamente en el backend, no se envía
-      );
-
-      if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(exito
-                ? 'Pedido #${widget.pedidoId} actualizado a $_currentStatus correctamente'
-                : 'Error al actualizar el pedido. Intenta nuevamente.'),
-            backgroundColor: exito ? successColor : Colors.red,
-            action: SnackBarAction(
-              label: 'OK',
-              textColor: Colors.white,
-              onPressed: () {},
-            ),
-          ),
-        );
-
-        // Si fue exitoso, recargar el pedido
-        if (exito) {
-          await _cargarPedido();
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+  bool get _puedeEditar {
+    if (_pedido == null) return false;
+    if (_esAdmin) return _pedido!.estado != 'entregado_cliente';
+    if (_esBodeguero)
+      return _pedido!.estado == 'recibido' ||
+          _pedido!.estado == 'en_proceso' ||
+          _pedido!.estado == 'entregado_transportadora';
+    return false;
   }
 
-  List<String> _obtenerEstadosPermitidos() {
-    if (_pedido == null) return ['pendiente'];
+  bool get _mostrarBotonGuia =>
+      _esBodeguero &&
+      _currentStatus == 'entregado_transportadora' &&
+      (_pedido?.numeroGuia == null || _pedido!.numeroGuia!.isEmpty);
 
-    final indiceActual = statusOptions.indexOf(_pedido!.estado);
-
-    // Si el estado actual no está en la lista o es un estado final
-    if (indiceActual == -1 ||
-        _pedido!.estado == 'entregado_cliente' ||
-        _pedido!.estado == 'confirmado_qr') {
+  List<String> get _estadosDisponibles {
+    if (_pedido == null) return ['recibido'];
+    final idx = _allStates.indexOf(_pedido!.estado);
+    if (_esAdmin) {
+      if (idx == -1 || _pedido!.estado == 'entregado_cliente')
+        return [_pedido!.estado];
+      return _allStates.sublist(idx);
+    }
+    if (_esBodeguero) {
+      if (_pedido!.estado == 'recibido') return ['recibido', 'en_proceso'];
+      if (_pedido!.estado == 'en_proceso')
+        return ['en_proceso', 'entregado_transportadora'];
+      if (_pedido!.estado == 'entregado_transportadora')
+        return ['entregado_transportadora', 'en_transito'];
       return [_pedido!.estado];
     }
-
-    // Permitir avanzar hacia adelante
-    return statusOptions.sublist(indiceActual).toList();
+    return [_pedido!.estado];
   }
 
-  Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'confirmado_qr':
+  Future<void> _cargarPedido() async {
+    setState(() => _isLoading = true);
+    final pedido = await ApiService().obtenerPedidoPorId(widget.pedidoId);
+    setState(() {
+      _pedido = pedido;
+      _currentStatus = pedido?.estado ?? 'recibido';
+      _guideController.text = pedido?.numeroGuia ?? '';
+      _linkFacturaController.text = pedido?.linkFactura ?? '';
+      _linkPedidoController.text = pedido?.linkPedido ?? '';
+      _selectedTransporter =
+          (pedido?.transportadora != null &&
+              _transporters.contains(pedido!.transportadora))
+          ? pedido.transportadora
+          : null;
+      _isLoading = false;
+    });
+  }
+
+  Color _statusColor(String s) {
+    switch (s) {
       case 'entregado_cliente':
         return successColor;
       case 'en_transito':
       case 'entregado_transportadora':
         return primaryColor;
-      case 'pendiente':
-      case 'recibido':
-        return warningColor;
       case 'en_proceso':
-      case 'facturado':
+        return Colors.orange;
+      case 'recibido':
         return Colors.blue;
       default:
         return Colors.grey;
     }
   }
 
+  void _snack(String msg, Color color) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
+  }
+
+  Future<void> _guardarAdmin() async {
+    if (_isSaving || _pedido == null || _currentStatus == null) return;
+    final requiereGuia = [
+      'entregado_transportadora',
+      'en_transito',
+      'entregado_cliente',
+    ];
+    if (requiereGuia.contains(_currentStatus)) {
+      if (_guideController.text.trim().isEmpty) {
+        _snack('El número de guía es obligatorio', Colors.orange);
+        return;
+      }
+      if (_selectedTransporter == null) {
+        _snack('Selecciona una transportadora', Colors.orange);
+        return;
+      }
+    }
+    setState(() => _isSaving = true);
+    try {
+      final ok = await ApiService().actualizarEstadoPedido(
+        pedidoId: widget.pedidoId,
+        nuevoEstado: _currentStatus!,
+        numeroGuia: _guideController.text.trim().isEmpty
+            ? null
+            : _guideController.text.trim(),
+        transportadora: _selectedTransporter,
+        linkPedido: _linkPedidoController.text.trim().isEmpty
+            ? null
+            : _linkPedidoController.text.trim(),
+        linkFactura: _linkFacturaController.text.trim().isEmpty
+            ? null
+            : _linkFacturaController.text.trim(),
+      );
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _snack(
+          ok ? 'Estado actualizado a $_currentStatus' : 'Error al actualizar',
+          ok ? successColor : Colors.red,
+        );
+        if (ok) await _cargarPedido();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _snack('Error: $e', Colors.red);
+      }
+    }
+  }
+
+  Future<void> _cambiarEstadoBodeguero() async {
+    if (_isSaving || _currentStatus == null) return;
+    if (!_statesBodeguero.contains(_currentStatus)) {
+      _snack(
+        'Solo puedes cambiar a: ${_statesBodeguero.join(', ')}',
+        Colors.orange,
+      );
+      return;
+    }
+    if (_currentStatus == 'entregado_transportadora') {
+      _snack(
+        'Para "Entregado a transportadora" debes asignar la guía en la sección de abajo',
+        Colors.orange,
+      );
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      final ok = await ApiService().actualizarEstadoPedido(
+        pedidoId: widget.pedidoId,
+        nuevoEstado: _currentStatus!,
+      );
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _snack(
+          ok ? 'Estado actualizado a $_currentStatus' : 'Error al actualizar',
+          ok ? successColor : Colors.red,
+        );
+        if (ok) await _cargarPedido();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _snack('Error: $e', Colors.red);
+      }
+    }
+  }
+
+  Future<void> _asignarGuiaYEntregar() async {
+    if (_isSaving) return;
+    if (_guideController.text.trim().isEmpty) {
+      _snack('Ingresa el número de guía', Colors.orange);
+      return;
+    }
+    if (_selectedTransporter == null) {
+      _snack('Selecciona la transportadora', Colors.orange);
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      final transId = _selectedTransporter == 'Copetran'
+          ? 1
+          : _selectedTransporter == 'Trasmoralar'
+          ? 2
+          : 3;
+      final ok = await ApiService().actualizarEstadoPedido(
+        pedidoId: widget.pedidoId,
+        nuevoEstado: 'entregado_transportadora',
+        numeroGuia: _guideController.text.trim(),
+        transportadora: _selectedTransporter,
+        transportadoraId: transId,
+      );
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _snack(
+          ok
+              ? 'Guía asignada y pedido entregado a transportadora'
+              : 'Error al guardar',
+          ok ? successColor : Colors.red,
+        );
+        if (ok) await _cargarPedido();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _snack('Error: $e', Colors.red);
+      }
+    }
+  }
+
+  Future<void> _confirmarAsignacionGuia() async {
+    if (_guideController.text.trim().isEmpty) {
+      _snack('Ingresa el número de guía', Colors.orange);
+      return;
+    }
+    if (_selectedTransporter == null) {
+      _snack('Selecciona la transportadora', Colors.orange);
+      return;
+    }
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirmar Asignación'),
+        content: Text(
+          '¿Estás seguro de asignar la guía ${_guideController.text.trim()} a $_selectedTransporter?\n\n'
+          '⚠️ Esta acción NO se puede deshacer y ocultará la opción de asignar guía.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Aceptar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar == true) {
+      _asignarGuiaYEntregar();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Mostrar loading mientras se carga el pedido
     if (_isLoading || _pedido == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Cargando pedido...'),
-        ),
-        body: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Cargando información del pedido...'),
-            ],
-          ),
-        ),
+        appBar: AppBar(title: const Text('Cargando...')),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
-
-    final estadosPermitidos = _obtenerEstadosPermitidos();
-
-    // Verificar si es admin
-    final esAdmin = widget.usuario != null && widget.usuario!.rol == 'admin';
-
-    // Verificar si el pedido ya tiene guía y transportadora asignadas
-    final tieneGuiaAsignada = _pedido!.numeroGuia != null &&
-                               _pedido!.numeroGuia!.isNotEmpty &&
-                               _pedido!.transportadora != null &&
-                               _pedido!.transportadora!.isNotEmpty;
-
-    // Permitir edición solo si es admin Y no tiene guía asignada
-    final puedeEditar = esAdmin && !tieneGuiaAsignada;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(tieneGuiaAsignada ? 'Ver Pedido #${widget.pedidoId}' : 'Actualizar Pedido #${widget.pedidoId}'),
+        title: Text('Pedido #${widget.pedidoId}'),
         centerTitle: false,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            // Advertencia si no es admin
-            if (!esAdmin)
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade100,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.shade300),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, color: Colors.orange.shade700),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Solo el administrador puede actualizar el estado de los pedidos',
-                        style: TextStyle(
-                          color: Colors.orange.shade700,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+          children: [
+            if (_esBodeguero && _puedeEditar)
+              _banner(
+                Icons.info_outline,
+                Colors.blue,
+                'Puedes cambiar el estado a: En proceso, Entregado a transportadora o En transito',
+              ),
+            if (_esBodeguero && !_puedeEditar)
+              _banner(
+                Icons.lock_outline,
+                Colors.orange,
+                'Este pedido ya no puede ser modificado por el bodeguero',
+              ),
+            if (!_esAdmin && !_esBodeguero)
+              _banner(
+                Icons.lock_outline,
+                Colors.orange,
+                'No tienes permiso para modificar este pedido',
               ),
 
-            // Advertencia si ya tiene guía asignada
-            if (tieneGuiaAsignada)
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: primaryColor),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.lock_outline, color: primaryColor),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Este pedido ya tiene guía y transportadora asignada. Solo puedes ver el estado del envío.',
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Información del pedido
+            // Info del pedido
             Card(
               elevation: 2,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Información del Pedido',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(_pedido!.estado).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
+                        const Expanded(
                           child: Text(
-                            _pedido!.estado,
+                            'Información del Pedido',
                             style: TextStyle(
-                              color: _getStatusColor(_pedido!.estado),
+                              fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              fontSize: 12,
                             ),
                           ),
                         ),
+                        _estadoBadge(_pedido!.estado),
                       ],
                     ),
-                    const Divider(),
-                    _buildInfoRow(
-                      Icons.person,
+                    const Divider(height: 20),
+                    _infoRow(
+                      Icons.person_outline,
                       'Cliente',
                       _pedido!.clienteNombre ?? 'ID: ${_pedido!.clienteId}',
                     ),
-                    _buildInfoRow(
-                      Icons.calendar_today,
+                    _infoRow(
+                      Icons.calendar_today_outlined,
                       'Fecha',
-                      DateFormat('dd/MM/yyyy HH:mm').format(_pedido!.fechaCreacion),
+                      DateFormat(
+                        'dd/MM/yyyy HH:mm',
+                      ).format(_pedido!.fechaCreacion),
                     ),
-                    _buildInfoRow(
-                      Icons.qr_code_2,
-                      'Número de Guía',
-                      _pedido!.numeroGuia ?? 'Sin asignar',
+                    _infoRow(
+                      Icons.pin_outlined,
+                      'Guía',
+                      _pedido!.numeroGuia?.isNotEmpty == true
+                          ? _pedido!.numeroGuia!
+                          : 'Sin asignar',
                     ),
-                    _buildInfoRow(
-                      Icons.local_shipping,
+                    _infoRow(
+                      Icons.local_shipping_outlined,
                       'Transportadora',
                       _pedido!.transportadora ?? 'Sin asignar',
                     ),
-                    if (_pedido!.entregaConfirmadaCliente)
-                      Container(
-                        margin: const EdgeInsets.only(top: 12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: successColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: successColor),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.verified, color: successColor, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Entrega confirmada por el cliente',
-                              style: TextStyle(
-                                color: successColor,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-
-            // 1. Estado del Pedido
-            _buildSection(
-              '1. Estado del Pedido',
-              'Actualiza el estado según el progreso',
-              child: Card(
-                elevation: 1,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: _currentStatus,
-                      items: estadosPermitidos.map<DropdownMenuItem<String>>((String value) {
-                        return DropdownMenuItem<String>(
-                          value: value,
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.circle,
-                                size: 12,
-                                color: _getStatusColor(value),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(value),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: puedeEditar
-                          ? (String? newValue) {
-                              setState(() {
-                                _currentStatus = newValue!;
-                              });
-                            }
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-            ),
             const SizedBox(height: 20),
 
-            // 2. Link de Pedido
-            _buildSection(
-              '2. Link de Pedido (PDF en Drive)',
-              'URL del documento del pedido',
-              child: TextField(
+            if (_puedeEditar) ...[
+              _sectionTitle('Cambiar Estado'),
+              _dropdownEstado(),
+              const SizedBox(height: 16),
+            ],
+
+            if (_esAdmin && _puedeEditar) ...[
+              _sectionTitle('Transportadora y Guía'),
+              _dropdownTransportadora(enabled: true),
+              const SizedBox(height: 10),
+              _campoGuia(enabled: true),
+              const SizedBox(height: 10),
+              _sectionTitle('Links (opcional)'),
+              TextField(
                 controller: _linkPedidoController,
-                enabled: puedeEditar,
                 decoration: InputDecoration(
-                  labelText: 'Link de Pedido',
+                  labelText: 'Link Pedido (Drive)',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  hintText: 'https://drive.google.com/file/d/...',
-                  prefixIcon: const Icon(Icons.description),
+                  prefixIcon: const Icon(Icons.description_outlined),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-
-            // 3. Link de Factura
-            _buildSection(
-              '3. Link de Factura (PDF en Drive)',
-              'URL de la factura del pedido',
-              child: TextField(
+              const SizedBox(height: 10),
+              TextField(
                 controller: _linkFacturaController,
-                enabled: puedeEditar,
                 decoration: InputDecoration(
-                  labelText: 'Link de Factura',
+                  labelText: 'Link Factura (Drive)',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  hintText: 'https://drive.google.com/file/d/...',
-                  prefixIcon: const Icon(Icons.receipt_long),
+                  prefixIcon: const Icon(Icons.receipt_long_outlined),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-
-            // 4. Información de Transportadora
-            _buildSection(
-              '4. Información de Transportadora',
-              'Datos para rastreo del pedido',
-              child: Column(
-                children: [
-                  // Transportadora Dropdown
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade400),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        value: _selectedTransporter,
-                        hint: const Text('Seleccionar Transportadora'),
-                        items: _transporterOptions.map<DropdownMenuItem<String>>((String value) {
-                          return DropdownMenuItem<String>(
-                            value: value,
-                            child: Text(value),
-                          );
-                        }).toList(),
-                        onChanged: puedeEditar
-                            ? (String? newValue) {
-                                setState(() {
-                                  _selectedTransporter = newValue;
-                                });
-                              }
-                            : null,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Número de Guía
-                  TextField(
-                    controller: _guideNumberController,
-                    enabled: puedeEditar,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Número de Guía *',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      hintText: '12345678',
-                      prefixIcon: const Icon(Icons.local_shipping_outlined),
-                      helperText: 'Obligatorio para rastreo del pedido',
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              _boton(
+                label: _isSaving ? 'Guardando...' : 'Guardar Cambios',
+                color: primaryColor,
+                icon: Icons.save_outlined,
+                onPressed: _isSaving ? null : _guardarAdmin,
               ),
-            ),
-            const SizedBox(height: 20),
+            ],
 
-            // 5. Código QR
-            _buildSection(
-              '5. Código QR para Confirmación',
-              'Se genera automáticamente',
-              child: TextField(
-                controller: _codigoQRController,
-                readOnly: true,
-                decoration: InputDecoration(
-                  labelText: 'Código QR (Auto-generado)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+            if (_esBodeguero &&
+                _puedeEditar &&
+                _currentStatus != 'entregado_transportadora') ...[
+              const SizedBox(height: 8),
+              _boton(
+                label: _isSaving ? 'Guardando...' : 'Cambiar Estado',
+                color: primaryColor,
+                icon: Icons.update,
+                onPressed: _isSaving ? null : _cambiarEstadoBodeguero,
+              ),
+            ],
+
+            // Sección roja asignar guía — solo cuando bodeguero selecciona entregado_transportadora
+            if (_mostrarBotonGuia) ...[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: primaryColor.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: primaryColor.withValues(alpha: 0.4),
                   ),
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  hintText: 'Se genera al asignar transportadora',
-                  prefixIcon: const Icon(Icons.qr_code),
-                  suffixIcon: _codigoQRController?.text.isNotEmpty ?? false
-                      ? const Icon(Icons.check_circle, color: successColor)
-                      : null,
-                  helperText: _codigoQRController?.text.isEmpty ?? true
-                      ? 'Se creará automáticamente'
-                      : null,
-                  helperStyle: TextStyle(color: Colors.blue.shade700),
                 ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Botón para actualizar
-            if (puedeEditar)
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  onPressed: _isSaving ? null : _actualizarPedido,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.local_shipping_outlined,
+                          color: primaryColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Asignar Guía y Transportadora',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: primaryColor,
                           ),
-                        )
-                      : const Icon(Icons.save_outlined),
-                  label: Text(
-                    _isSaving ? 'Guardando...' : 'Guardar Cambios',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                        ),
+                      ],
                     ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Obligatorio para confirmar entrega a transportadora',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
                     ),
-                    elevation: 2,
-                  ),
+                    const SizedBox(height: 12),
+                    _dropdownTransportadora(enabled: true),
+                    const SizedBox(height: 10),
+                    _campoGuia(enabled: true),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: _isSaving ? null : _confirmarAsignacionGuia,
+                        icon: _isSaving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.pin_outlined),
+                        label: Text(
+                          _isSaving
+                              ? 'Guardando...'
+                              : 'Asignar Guía y Entregar a Transportadora',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(height: 20),
+            ],
+            const SizedBox(height: 24),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSection(String title, String subtitle, {required Widget child}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _banner(IconData icon, MaterialColor color, String text) => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color.shade50,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: color.shade300),
+    ),
+    child: Row(
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: textColor,
+        Icon(icon, color: color.shade700, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(color: color.shade700, fontSize: 13),
           ),
         ),
-        Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey[600],
-          ),
-        ),
-        const SizedBox(height: 8),
-        child,
       ],
-    );
-  }
+    ),
+  );
 
-  Widget _buildInfoRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: Colors.grey[600]),
-          const SizedBox(width: 8),
-          Text(
-            '$label: ',
-            style: TextStyle(
-              color: Colors.grey[700],
-              fontSize: 14,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-            ),
-          ),
-        ],
+  Widget _sectionTitle(String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      t,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.bold,
+        color: Theme.of(context).textTheme.bodyLarge?.color,
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _estadoBadge(String estado) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: _statusColor(estado).withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      estado,
+      style: TextStyle(
+        color: _statusColor(estado),
+        fontWeight: FontWeight.bold,
+        fontSize: 11,
+      ),
+    ),
+  );
+
+  Widget _infoRow(IconData icon, String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      children: [
+        Icon(
+          icon,
+          size: 17,
+          color: Theme.of(context).textTheme.bodySmall?.color,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '$label: ',
+          style: TextStyle(
+            fontSize: 13,
+            color: Theme.of(context).textTheme.bodyMedium?.color,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _dropdownEstado() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(
+      border: Border.all(color: primaryColor, width: 2),
+      borderRadius: BorderRadius.circular(12),
+      color: primaryColor.withValues(alpha: 0.05),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        isExpanded: true,
+        value: _currentStatus,
+        items: _estadosDisponibles
+            .map(
+              (v) => DropdownMenuItem(
+                value: v,
+                child: Row(
+                  children: [
+                    Icon(Icons.circle, size: 10, color: _statusColor(v)),
+                    const SizedBox(width: 8),
+                    Text(v),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
+        onChanged: (v) => setState(() => _currentStatus = v),
+      ),
+    ),
+  );
+
+  Widget _dropdownTransportadora({required bool enabled}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(
+      border: Border.all(color: Theme.of(context).dividerColor),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        isExpanded: true,
+        value: _selectedTransporter,
+        hint: const Text('Seleccionar Transportadora'),
+        items: _transporters
+            .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+            .toList(),
+        onChanged: enabled
+            ? (v) => setState(() => _selectedTransporter = v)
+            : null,
+      ),
+    ),
+  );
+
+  Widget _campoGuia({required bool enabled}) => TextField(
+    controller: _guideController,
+    enabled: enabled,
+    decoration: InputDecoration(
+      labelText: 'Número de Guía',
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      hintText: 'Ej: 12345678',
+      prefixIcon: const Icon(Icons.pin_outlined),
+    ),
+  );
+
+  Widget _boton({
+    required String label,
+    required Color color,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) => SizedBox(
+    width: double.infinity,
+    height: 52,
+    child: ElevatedButton.icon(
+      onPressed: onPressed,
+      icon: onPressed == null
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2,
+              ),
+            )
+          : Icon(icon),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+  );
 }

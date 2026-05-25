@@ -1,2 +1,0 @@
-Mire necesito que haga el fabor y revise este backend bien melo ahi te deje el .sql esa es la base de datos que tenemos en clever claud, esa base de datos es la que esta conectado al backend, ahi hay un api_documentacion.md ahi esta las rutas que se usaban antes ahora necesito que me de todas las rutas y me actualice ese documento con todas las rutas y asi con json como esta en el documento actual. 
-Ese backend ya esta subido en render asi mismo como esta aquí. Necesito todas todas las rutas para poder conectar la appa el backend pero necesito todas las rutas

@@ -7,7 +7,7 @@ const { ROLES } = require('../utils/constants');
 async function listarUsuarios(req, res) {
   try {
     const { rol, activo } = req.query;
-    let query = 'SELECT id, nombre, email, username, rol, telefono, direccion, ciudad, vendedor_asignado_id, activo, fecha_registro FROM usuarios WHERE 1=1';
+    let query = 'SELECT id, nombre, numero_documento, email, username, rol, telefono, direccion, ciudad, bodeguero_asignado_id, activo, fecha_registro FROM usuarios WHERE 1=1';
     const params = [];
 
     if (rol) {
@@ -36,7 +36,7 @@ async function listarUsuarios(req, res) {
 async function obtenerUsuario(req, res) {
   try {
     const [usuarios] = await pool.query(
-      'SELECT id, nombre, email, username, rol, telefono, direccion, ciudad, vendedor_asignado_id, activo, fecha_registro FROM usuarios WHERE id = ?',
+      'SELECT id, nombre, numero_documento, email, username, rol, telefono, direccion, ciudad, bodeguero_asignado_id, activo, fecha_registro FROM usuarios WHERE id = ?',
       [req.params.id]
     );
 
@@ -52,12 +52,12 @@ async function obtenerUsuario(req, res) {
 }
 
 /**
- * Obtener clientes de un vendedor
+ * Obtener clientes de un bodeguero
  */
-async function obtenerClientesVendedor(req, res) {
+async function obtenerClientesBodeguero(req, res) {
   try {
     const [clientes] = await pool.query(
-      'SELECT id, nombre, email, telefono, ciudad, direccion FROM usuarios WHERE vendedor_asignado_id = ? AND rol = "cliente"',
+      'SELECT id, nombre, email, telefono, ciudad, direccion FROM usuarios WHERE bodeguero_asignado_id = ? AND rol = "cliente"',
       [req.params.id]
     );
 
@@ -79,7 +79,6 @@ async function actualizarTokenFCM(req, res) {
       return res.status(400).json({ error: 'Token FCM requerido' });
     }
 
-    // Verificar que el usuario solo actualice su propio token
     if (req.user.id !== parseInt(req.params.id)) {
       return res.status(403).json({ error: 'No autorizado' });
     }
@@ -103,18 +102,16 @@ async function actualizarTokenFCM(req, res) {
  */
 async function crearUsuario(req, res) {
   try {
-    const { nombre, email, username, password, rol, telefono, ciudad, direccion, vendedor_asignado_id } = req.body;
+    const { nombre, email, username, password, rol, telefono, ciudad, direccion, bodeguero_asignado_id, numero_documento } = req.body;
 
     if (!nombre || !email || !username || !password || !rol) {
       return res.status(400).json({ error: 'Datos incompletos: nombre, email, username, password y rol son requeridos' });
     }
 
-    // Validar rol
     if (!Object.values(ROLES).includes(rol)) {
       return res.status(400).json({ error: 'Rol inválido', rolesValidos: Object.values(ROLES) });
     }
 
-    // Verificar si el email o username ya existe
     const [existentes] = await pool.query(
       'SELECT id FROM usuarios WHERE email = ? OR username = ?',
       [email, username]
@@ -124,24 +121,16 @@ async function crearUsuario(req, res) {
       return res.status(400).json({ error: 'Email o username ya registrado' });
     }
 
-    // Por ahora guardar password en texto plano (desarrollo)
-    // TODO: En producción usar bcrypt
     const [result] = await pool.query(
-      `INSERT INTO usuarios (nombre, email, username, password, rol, telefono, ciudad, direccion, vendedor_asignado_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nombre, email, username, password, rol, telefono, ciudad, direccion, vendedor_asignado_id || null]
+      `INSERT INTO usuarios (nombre, email, username, password, rol, telefono, ciudad, direccion, bodeguero_asignado_id, numero_documento)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nombre, email, username, password, rol, telefono || null, ciudad || null, direccion || null, bodeguero_asignado_id || null, numero_documento || null]
     );
 
     res.status(201).json({
       success: true,
       message: 'Usuario creado exitosamente',
-      usuario: {
-        id: result.insertId,
-        nombre,
-        email,
-        username,
-        rol
-      }
+      usuario: { id: result.insertId, nombre, email, username, rol }
     });
   } catch (error) {
     console.error('Error al crear usuario:', error);
@@ -154,16 +143,14 @@ async function crearUsuario(req, res) {
  */
 async function actualizarUsuario(req, res) {
   try {
-    const { nombre, email, telefono, ciudad, direccion, vendedor_asignado_id, activo } = req.body;
+    const { nombre, email, telefono, ciudad, direccion, bodeguero_asignado_id, activo, numero_documento } = req.body;
     const userId = req.params.id;
 
-    // Verificar que el usuario existe
     const [usuarios] = await pool.query('SELECT id FROM usuarios WHERE id = ?', [userId]);
     if (usuarios.length === 0) {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
 
-    // Si se está actualizando el email, verificar que no exista
     if (email) {
       const [existentes] = await pool.query(
         'SELECT id FROM usuarios WHERE email = ? AND id != ?',
@@ -174,50 +161,27 @@ async function actualizarUsuario(req, res) {
       }
     }
 
-    // Construir query dinámico
     const updates = [];
     const params = [];
 
-    if (nombre !== undefined) {
-      updates.push('nombre = ?');
-      params.push(nombre);
+    if (nombre !== undefined) { updates.push('nombre = ?'); params.push(nombre); }
+    if (email !== undefined) { updates.push('email = ?'); params.push(email); }
+    if (telefono !== undefined) { updates.push('telefono = ?'); params.push(telefono); }
+    if (ciudad !== undefined) { updates.push('ciudad = ?'); params.push(ciudad); }
+    if (direccion !== undefined) { updates.push('direccion = ?'); params.push(direccion); }
+    if (numero_documento !== undefined) { updates.push('numero_documento = ?'); params.push(numero_documento); }
+    if (bodeguero_asignado_id !== undefined) {
+      updates.push('bodeguero_asignado_id = ?');
+      params.push(bodeguero_asignado_id);
     }
-    if (email !== undefined) {
-      updates.push('email = ?');
-      params.push(email);
-    }
-    if (telefono !== undefined) {
-      updates.push('telefono = ?');
-      params.push(telefono);
-    }
-    if (ciudad !== undefined) {
-      updates.push('ciudad = ?');
-      params.push(ciudad);
-    }
-    if (direccion !== undefined) {
-      updates.push('direccion = ?');
-      params.push(direccion);
-    }
-    if (vendedor_asignado_id !== undefined) {
-      updates.push('vendedor_asignado_id = ?');
-      params.push(vendedor_asignado_id);
-    }
-    if (activo !== undefined) {
-      updates.push('activo = ?');
-      params.push(activo ? 1 : 0);
-    }
+    if (activo !== undefined) { updates.push('activo = ?'); params.push(activo ? 1 : 0); }
 
     if (updates.length === 0) {
       return res.status(400).json({ error: 'No hay datos para actualizar' });
     }
 
     params.push(userId);
-
-    await pool.query(
-      `UPDATE usuarios SET ${updates.join(', ')} WHERE id = ?`,
-      params
-    );
-
+    await pool.query(`UPDATE usuarios SET ${updates.join(', ')} WHERE id = ?`, params);
     res.json({ success: true, message: 'Usuario actualizado exitosamente' });
   } catch (error) {
     console.error('Error al actualizar usuario:', error);
@@ -226,19 +190,17 @@ async function actualizarUsuario(req, res) {
 }
 
 /**
- * Eliminar usuario (soft delete - solo desactiva)
+ * Eliminar usuario (soft delete)
  */
 async function eliminarUsuario(req, res) {
   try {
     const userId = req.params.id;
 
-    // Verificar que el usuario existe
     const [usuarios] = await pool.query('SELECT id FROM usuarios WHERE id = ?', [userId]);
     if (usuarios.length === 0) {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
 
-    // Soft delete - solo desactivar
     await pool.query('UPDATE usuarios SET activo = 0 WHERE id = ?', [userId]);
 
     res.json({ success: true, message: 'Usuario desactivado exitosamente' });
@@ -249,19 +211,81 @@ async function eliminarUsuario(req, res) {
 }
 
 /**
- * Obtener vendedores disponibles
+ * Listar bodegueros disponibles
  */
-async function listarVendedores(req, res) {
+async function listarBodegueros(req, res) {
   try {
-    const [vendedores] = await pool.query(
+    const [bodegueros] = await pool.query(
       'SELECT id, nombre, email, telefono FROM usuarios WHERE rol = ? AND activo = 1',
-      [ROLES.VENDEDOR]
+      [ROLES.BODEGUERO]
     );
 
-    res.json({ success: true, vendedores, total: vendedores.length });
+    res.json({ success: true, bodegueros, total: bodegueros.length });
   } catch (error) {
-    console.error('Error al listar vendedores:', error);
-    res.status(500).json({ error: 'Error al listar vendedores', details: error.message });
+    console.error('Error al listar bodegueros:', error);
+    res.status(500).json({ error: 'Error al listar bodegueros', details: error.message });
+  }
+}
+
+/**
+ * Cambiar contraseña de un usuario
+ */
+async function cambiarPassword(req, res) {
+  try {
+    const { password_actual, password_nueva } = req.body;
+    const userId = req.params.id;
+
+    if (!password_actual || !password_nueva) {
+      return res.status(400).json({ error: 'Contraseña actual y nueva requeridas' });
+    }
+
+    if (password_nueva.length < 6) {
+      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres' });
+    }
+
+    // Verificar que el usuario solo pueda cambiar su propia contraseña
+    if (req.user.id !== parseInt(userId)) {
+      return res.status(403).json({ error: 'No autorizado para cambiar la contraseña de otro usuario' });
+    }
+
+    // Obtener el usuario
+    const [usuarios] = await pool.query(
+      'SELECT id, password FROM usuarios WHERE id = ?',
+      [userId]
+    );
+
+    if (usuarios.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
+
+    const usuario = usuarios[0];
+
+    // Validar que la contraseña actual sea correcta
+    // Por ahora comparación directa (en desarrollo)
+    // TODO: En producción usar bcrypt.compare(password_actual, usuario.password)
+    if (password_actual !== usuario.password) {
+      return res.status(401).json({ error: 'La contraseña actual es incorrecta' });
+    }
+
+    // Validar que la nueva contraseña sea diferente
+    if (password_nueva === password_actual) {
+      return res.status(400).json({ error: 'La nueva contraseña debe ser diferente a la actual' });
+    }
+
+    // Actualizar la contraseña
+    // Por ahora guardar en texto plano (desarrollo)
+    // TODO: En producción usar: const hashedPassword = await bcrypt.hash(password_nueva, BCRYPT_SALT_ROUNDS);
+    await pool.query(
+      'UPDATE usuarios SET password = ? WHERE id = ?',
+      [password_nueva, userId]
+    );
+
+    console.log(`🔐 Contraseña cambiada para usuario ${userId}`);
+
+    res.json({ success: true, message: 'Contraseña cambiada exitosamente' });
+  } catch (error) {
+    console.error('Error al cambiar contraseña:', error);
+    res.status(500).json({ error: 'Error al cambiar contraseña', details: error.message });
   }
 }
 
@@ -271,7 +295,8 @@ module.exports = {
   crearUsuario,
   actualizarUsuario,
   eliminarUsuario,
-  obtenerClientesVendedor,
+  obtenerClientesBodeguero,
   actualizarTokenFCM,
-  listarVendedores
+  listarBodegueros,
+  cambiarPassword
 };

@@ -16,7 +16,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          loc?.translate('terms_privacy') ?? 'Condiciones y Política de Privacidad',
+          loc?.translate('terms_privacy') ??
+              'Condiciones y Política de Privacidad',
         ),
       ),
       body: SingleChildScrollView(
@@ -28,19 +29,15 @@ class PrivacyPolicyScreen extends StatelessWidget {
             Center(
               child: Column(
                 children: [
-                  Icon(
-                    Icons.gavel_outlined,
-                    size: 64,
-                    color: primaryColor,
-                  ),
+                  Icon(Icons.gavel_outlined, size: 64, color: primaryColor),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Política de Privacidad y Condiciones de Uso',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: textColor,
+                      color: Theme.of(context).textTheme.bodyLarge?.color,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -48,7 +45,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     'Última actualización: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey[600],
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
                 ],
@@ -176,7 +173,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       'Al usar esta aplicación, aceptas nuestra Política de Privacidad y Condiciones de Uso',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey[800],
+                        color: Theme.of(context).textTheme.bodyMedium?.color,
                       ),
                     ),
                   ),
@@ -192,29 +189,31 @@ class PrivacyPolicyScreen extends StatelessWidget {
   }
 
   Widget _buildSection(String title, String content) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: primaryColor,
+    return Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: primaryColor,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            content,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.6,
-              color: Colors.grey[800],
+            const SizedBox(height: 8),
+            Text(
+              content,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.6,
+                color: Theme.of(context).textTheme.bodyMedium?.color,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

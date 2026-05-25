@@ -6,8 +6,7 @@ const JERARQUIA_ESTADOS = {
   'facturado': 4,
   'entregado_transportadora': 5,
   'en_transito': 6,
-  'entregado_cliente': 7,
-  'confirmado_qr': 8
+  'entregado_cliente': 7
 };
 
 // Tipos de notificaciones
@@ -16,18 +15,18 @@ const TIPOS_NOTIFICACION = {
   CAMBIO_ESTADO: 'cambio_estado',
   ENTREGA_TRANSPORTADORA: 'entrega_transportadora',
   ENTREGADO: 'entregado',
-  QR_CONFIRMADO: 'qr_confirmado',
-  PEDIDO_PENDIENTE: 'pedido_pendiente'
+  PEDIDO_PENDIENTE: 'pedido_pendiente',
+  PEDIDO_CONFIRMADO: 'pedido_confirmado'
 };
 
 // Roles de usuario
 const ROLES = {
   CLIENTE: 'cliente',
-  VENDEDOR: 'vendedor',
+  BODEGUERO: 'bodeguero',
   ADMIN: 'admin'
 };
 
-// Estados de pedido
+// Estados de pedido activos
 const ESTADOS_PEDIDO = {
   PENDIENTE: 'pendiente',
   RECIBIDO: 'recibido',
@@ -35,8 +34,7 @@ const ESTADOS_PEDIDO = {
   FACTURADO: 'facturado',
   ENTREGADO_TRANSPORTADORA: 'entregado_transportadora',
   EN_TRANSITO: 'en_transito',
-  ENTREGADO_CLIENTE: 'entregado_cliente',
-  CONFIRMADO_QR: 'confirmado_qr'
+  ENTREGADO_CLIENTE: 'entregado_cliente'
 };
 
 // Origen de cambio de estado

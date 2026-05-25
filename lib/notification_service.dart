@@ -20,7 +20,9 @@ class NotificationService {
     if (_initialized) return;
 
     // Configuración para Android
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
 
     // Configuración para iOS
     const iosSettings = DarwinInitializationSettings(
@@ -38,6 +40,8 @@ class NotificationService {
       initSettings,
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
+
+    await initializeChannels();
 
     _initialized = true;
     if (kDebugMode) {
@@ -72,12 +76,9 @@ class NotificationService {
       // iOS siempre requiere permiso
       final granted = await _notifications
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>()
-          ?.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          );
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
 
       if (kDebugMode) {
         print('📱 Permiso de notificaciones iOS: $granted');
@@ -96,7 +97,8 @@ class NotificationService {
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       final settings = await _notifications
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>()
+            IOSFlutterLocalNotificationsPlugin
+          >()
           ?.requestPermissions();
       return settings ?? false;
     }
@@ -114,7 +116,8 @@ class NotificationService {
     final androidDetails = AndroidNotificationDetails(
       'default_channel',
       'Notificaciones Generales',
-      channelDescription: 'Canal para notificaciones generales de la aplicación',
+      channelDescription:
+          'Canal para notificaciones generales de la aplicación',
       importance: highPriority ? Importance.high : Importance.defaultImportance,
       priority: highPriority ? Priority.high : Priority.defaultPriority,
       showWhen: true,
@@ -148,13 +151,7 @@ class NotificationService {
       iOS: iosDetails,
     );
 
-    await _notifications.show(
-      id,
-      title,
-      body,
-      details,
-      payload: payload,
-    );
+    await _notifications.show(id, title, body, details, payload: payload);
 
     if (kDebugMode) {
       print('🔔 Notificación enviada: $title');
@@ -226,9 +223,9 @@ class NotificationService {
     if (role == 'admin') {
       emoji = '👨‍💼';
       message = '¡Bienvenido Administrador $userName!';
-    } else if (role == 'vendedor') {
+    } else if (role == 'bodeguero') {
       emoji = '🛍️';
-      message = '¡Bienvenido Vendedor $userName!';
+      message = '¡Bienvenido Bodeguero $userName!';
     }
 
     await showNotification(
@@ -262,8 +259,10 @@ class NotificationService {
     Importance importance = Importance.high,
   }) async {
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidPlugin = _notifications.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final androidPlugin = _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
 
       if (androidPlugin != null) {
         final channel = AndroidNotificationChannel(
@@ -308,7 +307,8 @@ class NotificationService {
     await createNotificationChannel(
       channelId: 'default_channel',
       channelName: 'Notificaciones Generales',
-      channelDescription: 'Canal para notificaciones generales de la aplicación',
+      channelDescription:
+          'Canal para notificaciones generales de la aplicación',
       importance: Importance.defaultImportance,
     );
 

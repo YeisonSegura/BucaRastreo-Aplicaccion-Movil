@@ -33,7 +33,7 @@
    - Notificaciones
    - Configuración
 
-4. **Manual para Vendedores**
+4. **Manual para Bodegueroes**
    - Panel de gestión
    - Crear un pedido
    - Actualizar estado de pedidos
@@ -54,7 +54,7 @@
 
 ### ¿Qué es BucaRastreo?
 
-BucaRastreo es una aplicación móvil diseñada para **rastrear pedidos en tiempo real** a través de múltiples transportadoras. Permite a clientes, vendedores y administradores gestionar y monitorear envíos de manera fácil y eficiente.
+BucaRastreo es una aplicación móvil diseñada para **rastrear pedidos en tiempo real** a través de múltiples transportadoras. Permite a clientes, bodegueroes y administradores gestionar y monitorear envíos de manera fácil y eficiente.
 
 **[IMAGEN: Screenshot de la pantalla de inicio/splash screen de la app]**
 
@@ -139,7 +139,7 @@ Si eres un **nuevo usuario**, sigue estos pasos para registrarte:
 
 **Paso 4:** Espera unos segundos mientras se verifica tu información
 
-La aplicación te llevará automáticamente a tu panel principal según tu tipo de usuario (Cliente, Vendedor o Administrador).
+La aplicación te llevará automáticamente a tu panel principal según tu tipo de usuario (Cliente, Bodeguero o Administrador).
 
 ---
 
@@ -282,7 +282,7 @@ La app te mantiene informado con **notificaciones automáticas** sobre el estado
 **[IMAGEN: Ejemplos de diferentes tipos de notificaciones con sus iconos y colores]**
 
 - 📦 **Pedido creado** - Cuando se registra tu pedido
-- ✅ **Pedido confirmado** - Cuando el vendedor confirma
+- ✅ **Pedido confirmado** - Cuando el bodeguero confirma
 - 🏭 **En bodega de origen** - Tu pedido está en el almacén inicial
 - 🚚 **En camino** - Tu pedido está viajando hacia ti
 - 🏬 **En bodega de destino** - Llegó a tu ciudad
@@ -384,19 +384,19 @@ Para salir de tu cuenta, simplemente toca **"Cerrar Sesión"** al final del men�
 
 ---
 
-## 4. MANUAL PARA VENDEDORES
+## 4. MANUAL PARA BODEGUEROS
 
 ### Panel de gestión
 
-Como vendedor, tu panel principal te permite **gestionar todos los pedidos** de tus clientes.
+Como bodeguero, tu panel principal te permite **gestionar todos los pedidos** de tus clientes.
 
-**[IMAGEN: Pantalla completa del SellerHomeScreen mostrando estadísticas y pedidos]**
+**[IMAGEN: Pantalla completa del BodegueroHomeScreen mostrando estadísticas y pedidos]**
 
 #### Elementos del panel:
 
-1. **Título** - "Gestión de Pedidos - Vendedor"
+1. **Título** - "Gestión de Pedidos - Bodeguero"
 2. **Botón "Crear Pedido"** (+) - Para registrar nuevos pedidos
-3. **Avatar de usuario** - Muestra tu rol (Vendedor)
+3. **Avatar de usuario** - Muestra tu rol (Bodeguero)
 4. **Resumen de Órdenes** - Estadísticas en tarjetas de colores
 5. **Pedidos Activos** - Lista de pedidos pendientes
 
@@ -499,27 +499,25 @@ Para cambiar el estado de un pedido y agregar información de envío:
 **Paso 3:** Toca el dropdown **"Estado Actual"** y selecciona el nuevo estado:
 
 Estados disponibles:
-- 📝 Creado
-- ✅ Confirmado
-- 🧾 Facturado
-- 📦 Separado
-- 🚚 Despachado
-- 🛣️ En Camino
-- ✨ Entregado
-- ❌ Cancelado
+- 🔵 Recibido
+- 🟠 En Proceso
+- 🚚 Entregado a Transportadora
+- 🟣 En Tránsito
+- ✨ Entregado al Cliente
 
 **[IMAGEN: Campo "Número de Guía" con ejemplo]**
 
-**Paso 4:** (Opcional) Ingresa el **número de guía** de la transportadora
+**Paso 4:** Ingresa el **número de guía** de la transportadora (Obligatorio a partir de "Entregado a Transportadora")
 
 Ejemplo: `8252421` (Copetran)
 
 **[IMAGEN: Dropdown de transportadoras]**
 
-**Paso 5:** (Opcional) Selecciona la **transportadora**:
+**Paso 5:** Selecciona la **transportadora**:
 - Copetran
-- Transmoralar
-- Cootransmagdalena
+- Trasmoralar
+- Cotrasmagdalena
+(Obligatorio a partir de "Entregado a Transportadora")
 
 **[IMAGEN: Campo "Link de Factura"]**
 
@@ -529,17 +527,21 @@ Ejemplo: `https://drive.google.com/file/d/XYZ789.../view`
 
 **[IMAGEN: Sección "Código QR para Entrega"]**
 
-**Paso 7:** El sistema genera automáticamente un **código QR único** para este pedido
+**Paso 7:** El sistema genera **AUTOMÁTICAMENTE** un código QR único para este pedido (ej. `bucaclinicos_QR_0001`).
+*⚠️ NO debes ingresar este código manualmente. El sistema se encarga de todo.*
 
-Este código es el que el cliente escaneará al recibir el paquete.
+El cliente DEBE escanear este código QR al recibir el paquete físico para confirmar la entrega.
 
-**[IMAGEN: Botón grande "Actualizar Estado del Pedido"]**
+**[IMAGEN: Botón grande "Asignar Guía y Entregar a Transportadora"]**
 
-**Paso 8:** Toca **"Actualizar Estado del Pedido"**
+**Paso 8:** Toca **"Asignar Guía y Entregar a Transportadora"**
 
-**[IMAGEN: Dialog de confirmación o SnackBar de éxito]**
+**[IMAGEN: Dialog de confirmación con alerta]**
 
-**Paso 9:** Verás una confirmación del cambio
+**Paso 9:** Aparecerá un **cuadro de confirmación** indicando que la acción no se puede deshacer. Toca en "Confirmar". 
+*Nota:* Una vez confirmes, el bloque de asignar guía desaparecerá de la pantalla y no podrá modificarse.
+
+**Paso 10:** Verás una confirmación de éxito.
 
 El cliente recibirá una notificación automática del nuevo estado.
 
@@ -565,7 +567,7 @@ Los números en las tarjetas de colores reflejan el **estado actual** de todos t
 
 Como administrador, tienes **acceso completo** a todos los pedidos del sistema.
 
-**[IMAGEN: Pantalla de AdminSellerHomeScreen con todos los elementos]**
+**[IMAGEN: Pantalla de AdminBodegueroHomeScreen con todos los elementos]**
 
 #### Elementos del panel:
 
@@ -575,14 +577,14 @@ Como administrador, tienes **acceso completo** a todos los pedidos del sistema.
 4. **Resumen de Órdenes** - Estadísticas globales
 5. **Pedidos Activos** - Todos los pedidos del sistema
 
-**Diferencias con el panel de vendedor:**
+**Diferencias con el panel de bodeguero:**
 
 - ✅ Ves **TODOS** los pedidos, no solo los de tus clientes
 - ✅ Puedes **gestionar cualquier pedido**
 - ✅ Estadísticas incluyen **todo el sistema**
 - ✅ Los pedidos se ordenan por **ID descendente** (más recientes primero)
 
-**[IMAGEN: Lista de pedidos mostrando pedidos de diferentes vendedores]**
+**[IMAGEN: Lista de pedidos mostrando pedidos de diferentes bodegueroes]**
 
 ---
 
@@ -592,13 +594,13 @@ Los administradores pueden:
 
 #### 1. Crear pedidos
 
-**[IMAGEN: Igual que vendedor - OrderCreationScreen]**
+**[IMAGEN: Igual que bodeguero - OrderCreationScreen]**
 
-Proceso idéntico al de vendedor (ver sección 4.2), pero puedes crear pedidos para **cualquier cliente** del sistema.
+Proceso idéntico al de bodeguero (ver sección 4.2), pero puedes crear pedidos para **cualquier cliente** del sistema.
 
 #### 2. Actualizar cualquier pedido
 
-**[IMAGEN: StatusUpdateScreen con pedido de cualquier vendedor]**
+**[IMAGEN: StatusUpdateScreen con pedido de cualquier bodeguero]**
 
 Puedes actualizar el estado de **cualquier pedido**, sin importar quién lo creó.
 
@@ -622,17 +624,17 @@ Tienes acceso completo a:
 Las estadísticas del administrador muestran:
 
 - **Total de pedidos nuevos** en todo el sistema
-- **Total en proceso** de todos los vendedores
+- **Total en proceso** de todos los bodegueroes
 - **Total en camino** sumando todas las transportadoras
 - **Total entregados** de todos los tiempos
 
 **💡 Tip para administradores:**
 
-Los estados se mapean según el backend:
-- **Nuevos**: `pendiente`, `recibido`
-- **En Proceso**: `en_proceso`, `facturado`
+Los estados del sistema son:
+- **Nuevos**: `recibido`
+- **En Proceso**: `en_proceso`
 - **En Camino**: `entregado_transportadora`, `en_transito`
-- **Entregados**: `entregado_cliente`, `confirmado_qr`
+- **Entregados**: `entregado_cliente`
 
 ---
 
@@ -672,7 +674,7 @@ Verifica que:
 
 **Paso 1:** Verifica el estado en la pantalla de detalles
 
-**Paso 2:** Contacta inmediatamente a tu vendedor o al soporte
+**Paso 2:** Contacta inmediatamente a tu bodeguero o al soporte
 
 **Paso 3:** NO confirmes la recepción con el QR hasta tener el paquete físicamente
 
@@ -713,7 +715,7 @@ Actualmente soportamos:
 
 ### ❓ ¿Cuánto tiempo tardan en actualizarse los estados?
 
-El sistema consulta las transportadoras en **tiempo real**. Las actualizaciones son casi instantáneas cuando el vendedor cambia el estado o cuando la transportadora actualiza su sistema.
+El sistema consulta las transportadoras en **tiempo real**. Las actualizaciones son casi instantáneas cuando el bodeguero cambia el estado o cuando la transportadora actualiza su sistema.
 
 ---
 

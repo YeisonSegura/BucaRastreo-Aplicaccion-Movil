@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "363413029335",
-    "project_id": "appbucaclinicos",
-    "storage_bucket": "appbucaclinicos.firebasestorage.app"
+    "project_number": "106486154548",
+    "project_id": "apptransportadoras",
+    "storage_bucket": "apptransportadoras.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:363413029335:android:a5bef8b0cc24ea442d0b92",
+        "mobilesdk_app_id": "1:106486154548:android:a51ab83b6e5ab650d81161",
         "android_client_info": {
           "package_name": "com.example.proyectoappmovil"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCXYSiXAp5X36MGohIzlQ7smFdQpuzpOWE"
+          "current_key": "AIzaSyBVa2HHNvs2UjPXvNjwM-LN5iUVJ8oYsI8"
         }
       ],
       "services": {

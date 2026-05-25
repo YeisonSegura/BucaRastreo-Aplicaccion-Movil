@@ -1,24 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'login.dart';
-import 'register.dart';
 import 'splash_screen.dart';
 import 'theme_provider.dart';
 import 'language_provider.dart';
 import 'app_localizations.dart';
 import 'notification_service.dart';
 import 'auth_service.dart';
+import 'fcm_handler.dart';
+
+// Handler para notificaciones cuando la app está CERRADA o en BACKGROUND
+// Firebase muestra automáticamente la notificación del campo 'notification',
+// por lo que NO debemos crear otra local aquí (evita duplicados).
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  // Solo log — Firebase ya muestra la notificación automáticamente
+  if (message.notification != null) {
+    print('📩 Notificación background recibida: ${message.notification!.title}');
+  }
+}
 
 void main() async {
-  // Asegurar que Flutter esté inicializado
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inicializar el servicio de notificaciones
+  // Inicializar Firebase
+  await Firebase.initializeApp();
+
+  // Registrar handler para mensajes en background/terminado
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  // Inicializar notificaciones locales
   await NotificationService().initialize();
 
-  // Inicializar el servicio de autenticación (cargar sesión guardada)
+  // Inicializar autenticación (cargar sesión guardada)
   await AuthService().initialize();
+
+  // Inicializar listeners de FCM para foreground (TODOS los roles)
+  FCMHandler.initialize();
 
   runApp(
     MultiProvider(
@@ -41,13 +63,9 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'Bucaclínicos En Ruta',
           debugShowCheckedModeBanner: false,
-
-          // Configuración de TEMA
           theme: themeProvider.lightTheme,
           darkTheme: themeProvider.darkTheme,
           themeMode: themeProvider.themeMode,
-
-          // Configuración de IDIOMA
           locale: languageProvider.locale,
           supportedLocales: const [Locale('es'), Locale('en')],
           localizationsDelegates: const [
@@ -56,7 +74,6 @@ class MyApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-
           initialRoute: '/',
           onGenerateRoute: (settings) {
             switch (settings.name) {
@@ -68,10 +85,6 @@ class MyApp extends StatelessWidget {
               case '/login':
                 return MaterialPageRoute(
                   builder: (context) => const AuthScreen(),
-                );
-              case '/register':
-                return MaterialPageRoute(
-                  builder: (context) => const RegisterScreen(),
                 );
               default:
                 return MaterialPageRoute(

@@ -2,27 +2,27 @@ import 'package:flutter/material.dart';
 import 'constants.dart';
 import 'models.dart';
 import 'api_service.dart';
-import 'order_creation.dart';
 import 'status_update.dart';
 import 'user_avatar.dart';
+import 'app_localizations.dart';
 
 // ==========================================
-// PANTALLAS ESPECÍFICAS DE VENDEDOR
+// PANTALLAS ESPECÍFICAS DE BODEGUERO
 // ==========================================
 
 // ------------------------------------------
-// VENDEDOR: DASHBOARD (SellerHomeScreen)
-// (Nueva, para la gestión de pedidos del vendedor)
+// BODEGUERO: DASHBOARD (BodegueroHomeScreen)
+// (Nueva, para la gestión de pedidos del bodeguero)
 // ------------------------------------------
-class SellerHomeScreen extends StatefulWidget {
+class BodegueroHomeScreen extends StatefulWidget {
   final Usuario usuario;
-  const SellerHomeScreen({required this.usuario, super.key});
+  const BodegueroHomeScreen({required this.usuario, super.key});
 
   @override
-  State<SellerHomeScreen> createState() => _SellerHomeScreenState();
+  State<BodegueroHomeScreen> createState() => _BodegueroHomeScreenState();
 }
 
-class _SellerHomeScreenState extends State<SellerHomeScreen> {
+class _BodegueroHomeScreenState extends State<BodegueroHomeScreen> {
   List<Pedido> _pedidos = [];
   bool _isLoading = true;
 
@@ -50,63 +50,34 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
   Widget build(BuildContext context) {
     final pedidos = _pedidos;
 
-    // Calcular estadísticas
-    final nuevos = pedidos
-        .where((p) => p.estado == 'Creado' || p.estado == 'Confirmado')
-        .length;
-    final enProceso = pedidos
-        .where((p) => p.estado == 'Facturado' || p.estado == 'Separado')
-        .length;
+    // Estadísticas — solo los estados que maneja el bodeguero
+    final nuevos = pedidos.where((p) => p.estado == 'recibido').length;
+    final enProceso = pedidos.where((p) => p.estado == 'en_proceso').length;
     final enCamino = pedidos
-        .where((p) => p.estado == 'Despachado' || p.estado == 'En Camino')
+        .where(
+          (p) =>
+              p.estado == 'entregado_transportadora' ||
+              p.estado == 'en_transito',
+        )
         .length;
-    final entregados = pedidos.where((p) => p.estado == 'Entregado').length;
+    final entregados = pedidos
+        .where((p) => p.estado == 'entregado_cliente')
+        .length;
 
     // Filtrar pedidos activos (no entregados)
-    final pedidosActivos = pedidos
-        .where((p) => p.estado != 'Entregado')
-        .toList();
+    final pedidosActivos =
+        pedidos.where((p) => p.estado != 'entregado_cliente').toList()
+          ..sort((a, b) => b.id.compareTo(a.id));
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Gestión de Pedidos - Vendedor'),
+        title: Text(
+          AppLocalizations.of(context)?.translate('management') ??
+              'Gestión de Pedidos - Bodeguero',
+        ),
         centerTitle: false,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: () async {
-              // Navegar a la pantalla de Creación de Pedidos
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => OrderCreationScreen(usuario: widget.usuario),
-                ),
-              );
-
-              // Si se creó un pedido exitosamente (result contiene el ID)
-              if (result != null && result is int && mounted) {
-                // Mostrar mensaje de éxito
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Pedido #$result creado exitosamente'),
-                    backgroundColor: successColor,
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-
-                // Recargar la lista después del frame actual
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) {
-                    _cargarPedidos();
-                  }
-                });
-              }
-            },
-            tooltip: 'Crear Nuevo Pedido',
-          ),
-          UserAvatar(usuario: widget.usuario), // Muestra rol para vendedor
-        ],
+        actions: [UserAvatar(usuario: widget.usuario)],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -114,14 +85,22 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             // Sección: Resumen de Órdenes
-            _buildSectionHeader('Resumen de Órdenes', Icons.analytics),
+            _buildSectionHeader(
+              AppLocalizations.of(context)?.translate('order_summary') ??
+                  'Resumen de Órdenes',
+              Icons.analytics,
+            ),
             const SizedBox(height: 12),
             _buildStatsGrid(nuevos, enProceso, enCamino, entregados),
 
             const SizedBox(height: 24),
 
             // Sección: Pedidos Activos
-            _buildSectionHeader('Pedidos Activos', Icons.inbox),
+            _buildSectionHeader(
+              AppLocalizations.of(context)?.translate('active_orders') ??
+                  'Pedidos Activos',
+              Icons.inbox,
+            ),
             const SizedBox(height: 12),
 
             // Lista dinámica de pedidos activos
@@ -131,7 +110,7 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
               _buildEmptyState()
             else
               ...pedidosActivos.map((pedido) {
-                return _SellerOrderTile(
+                return _BodegueroOrderTile(
                   orderId: '#${pedido.id}',
                   client: 'Cliente ID: ${pedido.clienteId}',
                   status: pedido.estado,
@@ -160,10 +139,10 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: textColor,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
         ),
       ],
@@ -181,10 +160,18 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
       children: [
         Row(
           children: [
-            _StatusCard(title: 'Nuevos', count: nuevos, color: Colors.blue),
+            _StatusCard(
+              title:
+                  AppLocalizations.of(context)?.translate('new_orders') ??
+                  'Nuevos',
+              count: nuevos,
+              color: Colors.blue,
+            ),
             const SizedBox(width: 10),
             _StatusCard(
-              title: 'En Proceso',
+              title:
+                  AppLocalizations.of(context)?.translate('in_process') ??
+                  'En Proceso',
               count: enProceso,
               color: Colors.orange,
             ),
@@ -194,13 +181,17 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
         Row(
           children: [
             _StatusCard(
-              title: 'En Camino',
+              title:
+                  AppLocalizations.of(context)?.translate('on_the_road') ??
+                  'En Camino',
               count: enCamino,
               color: primaryColor,
             ),
             const SizedBox(width: 10),
             _StatusCard(
-              title: 'Entregados',
+              title:
+                  AppLocalizations.of(context)?.translate('delivered') ??
+                  'Entregados',
               count: entregados,
               color: successColor,
             ),
@@ -215,17 +206,25 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
     return Container(
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Center(
         child: Column(
           children: [
-            Icon(Icons.inbox_outlined, size: 64, color: Colors.grey[400]),
+            Icon(
+              Icons.inbox_outlined,
+              size: 64,
+              color: Theme.of(context).textTheme.bodySmall?.color,
+            ),
             const SizedBox(height: 16),
             Text(
-              'No hay pedidos activos',
-              style: TextStyle(color: Colors.grey[600], fontSize: 16),
+              AppLocalizations.of(context)?.translate('no_active_orders') ??
+                  'No hay pedidos activos',
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodyMedium?.color,
+                fontSize: 16,
+              ),
             ),
           ],
         ),
@@ -252,7 +251,7 @@ class _StatusCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -282,14 +281,14 @@ class _StatusCard extends StatelessWidget {
   }
 }
 
-// Sub-widget: Tile de Pedido para Vendedor
-class _SellerOrderTile extends StatelessWidget {
+// Sub-widget: Tile de Pedido para Bodeguero
+class _BodegueroOrderTile extends StatelessWidget {
   final String orderId;
   final String client;
   final String status;
   final VoidCallback onTap;
 
-  const _SellerOrderTile({
+  const _BodegueroOrderTile({
     required this.orderId,
     required this.client,
     required this.status,
@@ -301,7 +300,7 @@ class _SellerOrderTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
@@ -311,7 +310,10 @@ class _SellerOrderTile extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Text('Estado: $status'),
-        trailing: const Icon(Icons.edit_note_outlined, color: Colors.grey),
+        trailing: Icon(
+          Icons.edit_note_outlined,
+          color: Theme.of(context).textTheme.bodySmall?.color,
+        ),
         onTap: onTap,
       ),
     );

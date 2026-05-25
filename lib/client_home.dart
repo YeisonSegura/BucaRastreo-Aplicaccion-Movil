@@ -7,8 +7,7 @@ import 'api_service.dart';
 import 'order_detail.dart';
 import 'user_avatar.dart';
 import 'search_tracking.dart';
-import 'qr_scanner_screen.dart';
-// ⭐ NUEVO: Pantalla de búsqueda y escáner QR
+
 
 // ==========================================
 // PANTALLA DE INICIO DEL CLIENTE
@@ -45,9 +44,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pedidos = _pedidos;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           AppLocalizations.of(context)?.translate('home') ?? 'Inicio',
@@ -63,55 +63,24 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             Center(
               child: Text(
                 '${AppLocalizations.of(context)?.translate('hello') ?? 'Hola'}, ${widget.usuario.nombres.split(' ')[0]}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: textColor,
+                  color: theme.textTheme.bodyLarge?.color,
                 ),
               ),
             ),
             const SizedBox(height: 24),
 
-            // Botón con ancho limitado y centrado
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
-                child: Column(
-                  children: [
-                    // Botón de Confirmar Recepción
-                    _ActionButton(
-                      text:
-                          AppLocalizations.of(
-                            context,
-                          )?.translate('confirm_reception') ??
-                          'Confirmar Recepción',
-                      color: successColor,
-                      onPressed: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const QRScannerScreen(),
-                          ),
-                        );
-                        // Si el escaneo fue exitoso, refrescar la lista
-                        if (result == true) {
-                          _cargarPedidos(); // Recargar pedidos del backend
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
             const SizedBox(height: 40),
 
             Text(
               AppLocalizations.of(context)?.translate('my_orders') ??
                   'Mis pedidos',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: textColor,
+                color: theme.textTheme.bodyLarge?.color,
               ),
             ),
             const Divider(height: 20),
@@ -133,14 +102,14 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                       Icon(
                         Icons.inbox_outlined,
                         size: 80,
-                        color: Colors.grey[400],
+                        color: theme.textTheme.bodyMedium?.color,
                       ),
                       const SizedBox(height: 16),
                       Text(
                         AppLocalizations.of(context)?.translate('no_orders') ??
                             'No tienes pedidos registrados',
-                        style: const TextStyle(
-                          color: Colors.grey,
+                        style: TextStyle(
+                          color: theme.textTheme.bodyMedium?.color,
                           fontSize: 16,
                         ),
                       ),
@@ -164,7 +133,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primaryColor,
-                          foregroundColor: Colors.white,
+                          foregroundColor: theme.colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,
                             vertical: 12,
@@ -278,7 +247,9 @@ class _OrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
+      color: theme.cardColor,
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -318,7 +289,7 @@ class _OrderTile extends StatelessWidget {
                   Icon(
                     Icons.arrow_forward_ios,
                     size: 16,
-                    color: Colors.grey[400],
+                    color: theme.textTheme.bodyMedium?.color,
                   ),
                 ],
               ),
@@ -334,14 +305,14 @@ class _OrderTile extends StatelessWidget {
                             Icon(
                               Icons.qr_code_2,
                               size: 16,
-                              color: Colors.grey[600],
+                              color: theme.textTheme.bodyMedium?.color,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
                                 'Guía: ${numeroGuia ?? "Sin asignar"}',
                                 style: TextStyle(
-                                  color: Colors.grey[700],
+                                  color: theme.textTheme.bodyMedium?.color,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -356,14 +327,14 @@ class _OrderTile extends StatelessWidget {
                             Icon(
                               Icons.business,
                               size: 16,
-                              color: Colors.grey[600],
+                              color: theme.textTheme.bodyMedium?.color,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
                                 transportadora ?? "Sin asignar",
                                 style: TextStyle(
-                                  color: Colors.grey[600],
+                                  color: theme.textTheme.bodyMedium?.color,
                                   fontSize: 12,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -398,7 +369,10 @@ class _OrderTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         date,
-                        style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.textTheme.bodySmall?.color,
+                        ),
                       ),
                     ],
                   ),
@@ -422,7 +396,7 @@ class _OrderTile extends StatelessWidget {
       case 'creado':
         return warningColor;
       default:
-        return Colors.grey;
+        return Colors.grey.shade500;
     }
   }
 }

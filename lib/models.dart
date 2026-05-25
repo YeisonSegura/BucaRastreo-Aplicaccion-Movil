@@ -5,15 +5,15 @@
 class Usuario {
   final int id;
   final String nombres;
-  final String? email;      // Del backend
-  final String? correo;     // De database.dart
+  final String? email; // Del backend
+  final String? correo; // De database.dart
   final String? numeroDocumento; // De database.dart
   final String? telefono;
   final String? direccion;
   final String? ciudad;
-  final String? password;   // De database.dart
-  final String rol; // 'cliente', 'admin', 'vendedor'
-  final int? vendedorId; // Solo para clientes
+  final String? password; // De database.dart
+  final String rol; // 'cliente', 'admin', 'bodeguero'
+  final int? bodegueroId; // Solo para clientes (bodeguero asignado)
 
   Usuario({
     required this.id,
@@ -26,7 +26,7 @@ class Usuario {
     this.ciudad,
     this.password,
     required this.rol,
-    this.vendedorId,
+    this.bodegueroId,
   });
 
   // Getter para obtener email/correo de forma unificada
@@ -42,7 +42,7 @@ class Usuario {
     String? ciudad,
     String? password,
     String? rol,
-    int? vendedorId,
+    int? bodegueroId,
   }) {
     return Usuario(
       id: id,
@@ -55,7 +55,7 @@ class Usuario {
       ciudad: ciudad ?? this.ciudad,
       password: password ?? this.password,
       rol: rol ?? this.rol,
-      vendedorId: vendedorId ?? this.vendedorId,
+      bodegueroId: bodegueroId ?? this.bodegueroId,
     );
   }
 
@@ -66,13 +66,13 @@ class Usuario {
       nombres: json['nombre'] ?? json['nombres'] ?? '',
       email: json['email'],
       correo: json['correo'],
-      numeroDocumento: json['numeroDocumento'],
+      numeroDocumento: json['numero_documento'] ?? json['numeroDocumento'],
       telefono: json['telefono'],
       direccion: json['direccion'],
       ciudad: json['ciudad'],
       password: json['password'],
       rol: json['rol'] ?? 'cliente',
-      vendedorId: json['vendedor_asignado_id'] ?? json['vendedorId'],
+      bodegueroId: json['bodeguero_asignado_id'] ?? json['bodegueroId'],
     );
   }
 
@@ -86,7 +86,7 @@ class Usuario {
       'direccion': direccion,
       'ciudad': ciudad,
       'rol': rol,
-      'vendedor_asignado_id': vendedorId,
+      'bodeguero_asignado_id': bodegueroId,
     };
   }
 }
@@ -94,15 +94,15 @@ class Usuario {
 class Pedido {
   final int id;
   final int clienteId;
-  final String? clienteNombre;  // Nombre del cliente (opcional)
-  final String? numeroGuia;  // Puede ser null si aún no se asigna
-  final String? transportadora;  // Puede ser null si aún no se asigna
+  final String? clienteNombre; // Nombre del cliente (opcional)
+  final String? numeroGuia; // Puede ser null si aún no se asigna
+  final String? transportadora; // Puede ser null si aún no se asigna
   final String? linkPedido;
   final String? linkFactura;
   final String estado;
+  final bool pedidoEntregado;
+  final DateTime? fechaConfirmacionEntrega;
   final DateTime fechaCreacion;
-  final String? codigoQR;
-  final bool entregaConfirmadaCliente;
 
   Pedido({
     required this.id,
@@ -113,9 +113,9 @@ class Pedido {
     this.linkPedido,
     this.linkFactura,
     required this.estado,
+    this.pedidoEntregado = false,
+    this.fechaConfirmacionEntrega,
     required this.fechaCreacion,
-    this.codigoQR,
-    this.entregaConfirmadaCliente = false,
   });
 
   Pedido copyWith({
@@ -125,8 +125,8 @@ class Pedido {
     String? linkPedido,
     String? linkFactura,
     String? estado,
-    String? codigoQR,
-    bool? entregaConfirmadaCliente,
+    bool? pedidoEntregado,
+    DateTime? fechaConfirmacionEntrega,
   }) {
     return Pedido(
       id: id,
@@ -137,20 +137,11 @@ class Pedido {
       linkPedido: linkPedido ?? this.linkPedido,
       linkFactura: linkFactura ?? this.linkFactura,
       estado: estado ?? this.estado,
+      pedidoEntregado: pedidoEntregado ?? this.pedidoEntregado,
+      fechaConfirmacionEntrega:
+          fechaConfirmacionEntrega ?? this.fechaConfirmacionEntrega,
       fechaCreacion: fechaCreacion,
-      codigoQR: codigoQR ?? this.codigoQR,
-      entregaConfirmadaCliente:
-          entregaConfirmadaCliente ?? this.entregaConfirmadaCliente,
     );
-  }
-
-  // Helper para convertir int/bool de MySQL a bool de Dart
-  static bool _parseBool(dynamic value) {
-    if (value == null) return false;
-    if (value is bool) return value;
-    if (value is int) return value == 1;
-    if (value is String) return value.toLowerCase() == 'true' || value == '1';
-    return false;
   }
 
   // Crear desde JSON del backend
@@ -158,17 +149,24 @@ class Pedido {
     return Pedido(
       id: json['id'],
       clienteId: json['cliente_id'],
-      clienteNombre: json['cliente_nombre'],  // Opcional, puede venir del backend
+      clienteNombre:
+          json['cliente_nombre'], // Opcional, puede venir del backend
       numeroGuia: json['numero_guia'] ?? '',
-      transportadora: json['transportadora_nombre'] ?? json['transportadora'] ?? 'Sin transportadora',
+      transportadora:
+          json['transportadora_nombre'] ??
+          json['transportadora'] ??
+          'Sin transportadora',
       linkPedido: json['link_pedido'],
       linkFactura: json['link_factura'],
       estado: json['estado_actual'] ?? 'pendiente',
+      pedidoEntregado:
+          (json['pedido_entregado'] == 1 || json['pedido_entregado'] == true),
+      fechaConfirmacionEntrega: json['fecha_confirmacion_entrega'] != null
+          ? DateTime.parse(json['fecha_confirmacion_entrega'])
+          : null,
       fechaCreacion: json['fecha_creacion'] != null
           ? DateTime.parse(json['fecha_creacion'])
           : DateTime.now(),
-      codigoQR: json['codigo_qr'],
-      entregaConfirmadaCliente: _parseBool(json['confirmado_qr']),
     );
   }
 
@@ -183,8 +181,6 @@ class Pedido {
       'link_factura': linkFactura,
       'estado_actual': estado,
       'fecha_creacion': fechaCreacion.toIso8601String(),
-      'codigo_qr': codigoQR,
-      'confirmado_qr': entregaConfirmadaCliente,
     };
   }
 }
@@ -205,7 +201,7 @@ class DatosRastreo {
   final String? ciudadDestino;
   final String? fechaLlegada;
   final String? lugarEntrega;
-  final Map<String, dynamic>? datosAdicionales; // 🆕 NUEVO CAMPO
+  final Map<String, dynamic>? datosAdicionales;
 
   DatosRastreo({
     required this.numeroGuia,
@@ -219,7 +215,7 @@ class DatosRastreo {
     this.ciudadDestino,
     this.fechaLlegada,
     this.lugarEntrega,
-    this.datosAdicionales, // 🆕 NUEVO CAMPO
+    this.datosAdicionales,
   });
 }
 
@@ -227,8 +223,5 @@ class CheckpointStatus {
   final String name;
   final bool isActive;
 
-  CheckpointStatus({
-    required this.name,
-    required this.isActive,
-  });
+  CheckpointStatus({required this.name, required this.isActive});
 }

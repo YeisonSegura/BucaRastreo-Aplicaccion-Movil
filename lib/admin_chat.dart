@@ -13,7 +13,8 @@ class AdminChatManagementScreen extends StatefulWidget {
   const AdminChatManagementScreen({required this.usuario, super.key});
 
   @override
-  State<AdminChatManagementScreen> createState() => _AdminChatManagementScreenState();
+  State<AdminChatManagementScreen> createState() =>
+      _AdminChatManagementScreenState();
 }
 
 class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
@@ -39,7 +40,9 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
           clienteId: 1,
           clienteNombre: 'Juan Pérez',
           ultimoMensaje: '¿Cuándo llega mi pedido?',
-          fechaUltimoMensaje: DateTime.now().subtract(const Duration(minutes: 15)),
+          fechaUltimoMensaje: DateTime.now().subtract(
+            const Duration(minutes: 15),
+          ),
           mensajesNoLeidos: 2,
           pedidoAsociado: '#123',
         ),
@@ -67,7 +70,7 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Conversaciones de Soporte'),
         actions: [
@@ -81,21 +84,21 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _conversations.isEmpty
-              ? _buildEmptyState()
-              : RefreshIndicator(
-                  onRefresh: _loadConversations,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: _conversations.length,
-                    itemBuilder: (context, index) {
-                      final conversation = _conversations[index];
-                      return _ConversationTile(
-                        conversation: conversation,
-                        onTap: () => _openChat(conversation),
-                      );
-                    },
-                  ),
-                ),
+          ? _buildEmptyState()
+          : RefreshIndicator(
+              onRefresh: _loadConversations,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(8),
+                itemCount: _conversations.length,
+                itemBuilder: (context, index) {
+                  final conversation = _conversations[index];
+                  return _ConversationTile(
+                    conversation: conversation,
+                    onTap: () => _openChat(conversation),
+                  );
+                },
+              ),
+            ),
     );
   }
 
@@ -107,14 +110,14 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
           Icon(
             Icons.chat_bubble_outline,
             size: 80,
-            color: Colors.grey[400],
+            color: Theme.of(context).textTheme.bodySmall?.color,
           ),
           const SizedBox(height: 16),
           Text(
             'No hay conversaciones activas',
             style: TextStyle(
               fontSize: 18,
-              color: Colors.grey[600],
+              color: Theme.of(context).textTheme.bodyMedium?.color,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -124,7 +127,7 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey[500],
+              color: Theme.of(context).textTheme.bodySmall?.color,
             ),
           ),
         ],
@@ -154,10 +157,7 @@ class _ConversationTile extends StatelessWidget {
   final ChatConversation conversation;
   final VoidCallback onTap;
 
-  const _ConversationTile({
-    required this.conversation,
-    required this.onTap,
-  });
+  const _ConversationTile({required this.conversation, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +253,7 @@ class _ConversationTile extends StatelessWidget {
             Text(
               conversation.ultimoMensaje,
               style: TextStyle(
-                color: hasUnread ? textColor : Colors.grey[600],
+                color: Theme.of(context).textTheme.bodyLarge?.color,
                 fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
                 fontSize: 14,
               ),
@@ -265,7 +265,9 @@ class _ConversationTile extends StatelessWidget {
               _formatTime(conversation.fechaUltimoMensaje),
               style: TextStyle(
                 fontSize: 12,
-                color: hasUnread ? primaryColor : Colors.grey[500],
+                color: hasUnread
+                    ? primaryColor
+                    : Theme.of(context).textTheme.bodySmall?.color,
                 fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
@@ -273,7 +275,9 @@ class _ConversationTile extends StatelessWidget {
         ),
         trailing: Icon(
           Icons.chevron_right,
-          color: hasUnread ? primaryColor : Colors.grey[400],
+          color: hasUnread
+              ? primaryColor
+              : Theme.of(context).textTheme.bodySmall?.color,
         ),
         onTap: onTap,
         isThreeLine: true,
@@ -388,13 +392,15 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
     await Future.delayed(const Duration(milliseconds: 500));
 
     setState(() {
-      _messages.add(ChatMessage(
-        id: _messages.length + 1,
-        mensaje: messageText,
-        esAdmin: true,
-        fechaCreacion: DateTime.now(),
-        nombreRemitente: widget.usuario.nombres,
-      ));
+      _messages.add(
+        ChatMessage(
+          id: _messages.length + 1,
+          mensaje: messageText,
+          esAdmin: true,
+          fechaCreacion: DateTime.now(),
+          nombreRemitente: widget.usuario.nombres,
+        ),
+      );
       _isSending = false;
     });
 
@@ -416,7 +422,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -455,7 +461,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                     'Estás respondiendo como administrador',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[800],
+                      color: Theme.of(context).textTheme.bodyMedium?.color,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -485,7 +491,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
           // Input de mensaje
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).scaffoldBackgroundColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.05),
@@ -501,7 +507,7 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.grey[100],
+                        color: Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: TextField(
@@ -560,18 +566,16 @@ class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final bool isCurrentUser;
 
-  const _MessageBubble({
-    required this.message,
-    required this.isCurrentUser,
-  });
+  const _MessageBubble({required this.message, required this.isCurrentUser});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        mainAxisAlignment:
-            isCurrentUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isCurrentUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!isCurrentUser) ...[
@@ -603,7 +607,7 @@ class _MessageBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey[700],
+                        color: Theme.of(context).textTheme.bodyMedium?.color,
                       ),
                     ),
                   ),
@@ -615,7 +619,7 @@ class _MessageBubble extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isCurrentUser
                         ? successColor
-                        : Colors.white,
+                        : Theme.of(context).cardColor,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(20),
                       topRight: const Radius.circular(20),
@@ -633,7 +637,9 @@ class _MessageBubble extends StatelessWidget {
                   child: Text(
                     message.mensaje,
                     style: TextStyle(
-                      color: isCurrentUser ? Colors.white : textColor,
+                      color: isCurrentUser
+                          ? Colors.white
+                          : Theme.of(context).textTheme.bodyLarge?.color,
                       fontSize: 15,
                     ),
                   ),
@@ -644,7 +650,7 @@ class _MessageBubble extends StatelessWidget {
                     _formatTime(message.fechaCreacion),
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.grey[500],
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
                 ),

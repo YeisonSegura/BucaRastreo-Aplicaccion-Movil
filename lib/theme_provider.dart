@@ -51,10 +51,16 @@ class ThemeProvider extends ChangeNotifier {
     return ThemeData.dark().copyWith(
       primaryColor: primaryColor,
       scaffoldBackgroundColor: Colors.grey[900],
+      cardColor: Colors.grey[800],
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.grey[850],
         foregroundColor: Colors.white,
         elevation: 0,
+      ),
+      textTheme: const TextTheme(
+        bodyLarge: TextStyle(color: Colors.white),
+        bodyMedium: TextStyle(color: Colors.white70),
+        bodySmall: TextStyle(color: Colors.white60),
       ),
     );
   }

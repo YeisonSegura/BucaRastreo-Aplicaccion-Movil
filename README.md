@@ -586,20 +586,6 @@ Centro de ayuda con:
 
 ---
 
-#### **`help_chat.dart`**
-**Ruta:** `lib/help_chat.dart`
-
-Chat de soporte (simulado) con:
-- Interfaz de mensajes
-- Respuestas automáticas predefinidas
-- Scroll automático a nuevos mensajes
-
-**Encuentra:**
-- UI de chat
-- Lógica de mensajes
-
----
-
 #### **`privacy_policy.dart`**
 **Ruta:** `lib/privacy_policy.dart`
 
@@ -697,8 +683,8 @@ Traducciones y localización:
 
 ---
 
-#### **`activities.dart`** y **`admin_chat.dart`**
-**Ruta:** `lib/activities.dart`, `lib/admin_chat.dart`
+#### **`activities.dart`**
+**Ruta:** `lib/activities.dart`
 
 Pantallas adicionales (posiblemente en desarrollo o futuras funcionalidades).
 
@@ -761,7 +747,6 @@ Cualquier pantalla
   └─> SettingsScreen
         ├─> PrivacyPolicyScreen
         ├─> HelpScreen
-        │     └─> HelpChatScreen
         ├─> ProfileScreen
         │     └─> ChangePasswordScreen
         └─> AppInfoScreen

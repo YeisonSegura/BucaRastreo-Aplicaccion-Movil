@@ -33,6 +33,9 @@ class _SplashScreenState extends State<SplashScreen> {
         final userData = authService.userData!;
         final usuario = Usuario.fromJson(userData);
 
+        // Re-registrar el token FCM para asegurar notificaciones
+        authService.restoreSession();
+
         if (!mounted) return;
 
         // Navegar directamente al home

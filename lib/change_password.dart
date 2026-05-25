@@ -84,14 +84,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       final headers = authService.getAuthHeaders();
       headers['Content-Type'] = 'application/json';
 
-      final response = await http.put(
-        Uri.parse('${AuthService.baseUrl}/api/usuarios/${widget.usuario.id}/password'),
-        headers: headers,
-        body: jsonEncode({
-          'password_actual': _currentPasswordController.text,
-          'password_nueva': _newPasswordController.text,
-        }),
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .put(
+            Uri.parse(
+              '${AuthService.baseUrl}/api/usuarios/${widget.usuario.id}/cambiar-password',
+            ),
+            headers: headers,
+            body: jsonEncode({
+              'password_actual': _currentPasswordController.text,
+              'password_nueva': _newPasswordController.text,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
 
@@ -198,10 +202,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Actualiza tu contraseña de manera segura',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                     ),
                   ],
                 ),
@@ -436,8 +437,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             color: isMet
                 ? successColor
                 : optional
-                    ? Colors.grey[400]
-                    : dangerColor,
+                ? Colors.grey[400]
+                : dangerColor,
           ),
           const SizedBox(width: 8),
           Text(
@@ -447,8 +448,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               color: isMet
                   ? successColor
                   : optional
-                      ? Colors.grey[600]
-                      : textColor,
+                  ? Colors.grey[600]
+                  : textColor,
               decoration: isMet ? TextDecoration.lineThrough : null,
             ),
           ),

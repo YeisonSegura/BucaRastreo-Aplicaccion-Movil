@@ -26,8 +26,8 @@ class UserAvatar extends StatelessWidget {
       case 'admin':
         colorFondo = primaryColor;
         break;
-      case 'vendedor':
-        colorFondo = Colors.blue.shade700;
+      case 'bodeguero':
+        colorFondo = Colors.teal.shade700;
         break;
       case 'cliente':
         colorFondo = successColor;

@@ -2,27 +2,29 @@ import 'package:flutter/material.dart';
 import 'constants.dart';
 import 'models.dart';
 import 'api_service.dart';
-import 'order_creation.dart';
 import 'status_update.dart';
 import 'user_avatar.dart';
+import 'app_localizations.dart';
+import 'create_user.dart';
 
 // ==========================================
 // PANTALLAS ESPECÍFICAS DE ADMINISTRADOR
 // ==========================================
 
 // ------------------------------------------
-// ADMIN: DASHBOARD (AdminSellerHomeScreen)
+// ADMIN: DASHBOARD (AdminHomeScreen)
 // (Nueva, para la gestión de pedidos)
 // ------------------------------------------
-class AdminSellerHomeScreen extends StatefulWidget {
+class AdminHomeScreen extends StatefulWidget {
   final Usuario usuario;
-  const AdminSellerHomeScreen({required this.usuario, super.key});
+  final VoidCallback? onCreateOrder;
+  const AdminHomeScreen({required this.usuario, this.onCreateOrder, super.key});
 
   @override
-  State<AdminSellerHomeScreen> createState() => _AdminSellerHomeScreenState();
+  State<AdminHomeScreen> createState() => _AdminHomeScreenState();
 }
 
-class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
+class _AdminHomeScreenState extends State<AdminHomeScreen> {
   List<Pedido> _pedidos = [];
   bool _isLoading = true;
 
@@ -50,67 +52,72 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
   Widget build(BuildContext context) {
     final pedidos = _pedidos;
 
-    // Calcular estadísticas (estados exactos según backend)
-    final nuevos = pedidos
-        .where((p) => p.estado == 'pendiente' || p.estado == 'recibido')
-        .length;
-    final enProceso = pedidos
-        .where((p) => p.estado == 'en_proceso' || p.estado == 'facturado')
-        .length;
+    // Estadísticas según el nuevo flujo de estados
+    final nuevos = pedidos.where((p) => p.estado == 'recibido').length;
+    final enProceso = pedidos.where((p) => p.estado == 'en_proceso').length;
     final enCamino = pedidos
-        .where((p) =>
-            p.estado == 'entregado_transportadora' ||
-            p.estado == 'en_transito')
+        .where(
+          (p) =>
+              p.estado == 'entregado_transportadora' ||
+              p.estado == 'en_transito',
+        )
         .length;
-    final entregados = pedidos.where((p) => p.estado == 'entregado_cliente' || p.estado == 'confirmado_qr').length;
+    final entregados = pedidos
+        .where((p) => p.estado == 'entregado_cliente')
+        .length;
 
-    print('📊 Resumen Admin - Total: ${pedidos.length}, Nuevos: $nuevos, En Proceso: $enProceso, En Camino: $enCamino, Entregados: $entregados');
+    print(
+      '📊 Resumen Admin - Total: ${pedidos.length}, Nuevos: $nuevos, En Proceso: $enProceso, En Camino: $enCamino, Entregados: $entregados',
+    );
 
-    // Filtrar pedidos activos (no entregados) y ordenar descendentemente por ID
-    final pedidosActivos = pedidos
-        .where((p) => p.estado != 'entregado_cliente' && p.estado != 'confirmado_qr')
-        .toList()
-      ..sort((a, b) => b.id.compareTo(a.id)); // Orden descendente
+    final pedidosActivos =
+        pedidos.where((p) => p.estado != 'entregado_cliente').toList()
+          ..sort((a, b) => b.id.compareTo(a.id));
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Gestión de Pedidos - Admin'),
+        title: Text(
+          AppLocalizations.of(context)?.translate('management') ??
+              'Gestión de Pedidos - Admin',
+        ),
         centerTitle: false,
         actions: [
+          // Botón agregar usuario (cliente o bodeguero)
           IconButton(
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(Icons.person_add_outlined),
+            tooltip: 'Agregar Usuario',
             onPressed: () async {
-              // Navegar a la pantalla de Creación de Pedidos
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => OrderCreationScreen(usuario: widget.usuario),
+                  builder: (_) => CreateUserScreen(usuario: widget.usuario),
                 ),
               );
-
-              // Si se creó un pedido exitosamente (result contiene el ID)
-              if (result != null && result is int && mounted) {
-                // Mostrar mensaje de éxito
+              if (result == true && mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Pedido #$result creado exitosamente'),
+                  const SnackBar(
+                    content: Text('Usuario creado exitosamente'),
                     backgroundColor: successColor,
-                    duration: const Duration(seconds: 2),
+                    duration: Duration(seconds: 2),
                   ),
                 );
-
-                // Recargar la lista después del frame actual
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) {
-                    _cargarPedidos();
-                  }
-                });
               }
             },
-            tooltip: 'Crear Nuevo Pedido',
           ),
-          UserAvatar(usuario: widget.usuario), // Muestra rol para admin
+          // Botón crear pedido — cambia al tab de crear pedido
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline),
+            onPressed: () {
+              if (widget.onCreateOrder != null) {
+                widget.onCreateOrder!();
+              }
+            },
+            tooltip:
+                AppLocalizations.of(context)?.translate('create_new_order') ??
+                'Crear Nuevo Pedido',
+          ),
+          UserAvatar(usuario: widget.usuario),
         ],
       ),
       body: SingleChildScrollView(
@@ -119,14 +126,22 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             // Sección: Resumen de Órdenes
-            _buildSectionHeader('Resumen de Órdenes', Icons.analytics),
+            _buildSectionHeader(
+              AppLocalizations.of(context)?.translate('order_summary') ??
+                  'Resumen de Órdenes',
+              Icons.analytics,
+            ),
             const SizedBox(height: 12),
             _buildStatsGrid(nuevos, enProceso, enCamino, entregados),
 
             const SizedBox(height: 24),
 
             // Sección: Pedidos Activos
-            _buildSectionHeader('Pedidos Activos', Icons.inbox),
+            _buildSectionHeader(
+              AppLocalizations.of(context)?.translate('active_orders') ??
+                  'Pedidos Activos',
+              Icons.inbox,
+            ),
             const SizedBox(height: 12),
 
             // Lista dinámica de pedidos activos
@@ -165,10 +180,10 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: textColor,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
         ),
       ],
@@ -186,10 +201,18 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
       children: [
         Row(
           children: [
-            _StatusCard(title: 'Nuevos', count: nuevos, color: Colors.blue),
+            _StatusCard(
+              title:
+                  AppLocalizations.of(context)?.translate('new_orders') ??
+                  'Nuevos',
+              count: nuevos,
+              color: Colors.blue,
+            ),
             const SizedBox(width: 10),
             _StatusCard(
-              title: 'En Proceso',
+              title:
+                  AppLocalizations.of(context)?.translate('in_process') ??
+                  'En Proceso',
               count: enProceso,
               color: Colors.orange,
             ),
@@ -199,13 +222,17 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
         Row(
           children: [
             _StatusCard(
-              title: 'En Camino',
+              title:
+                  AppLocalizations.of(context)?.translate('on_the_road') ??
+                  'En Camino',
               count: enCamino,
               color: primaryColor,
             ),
             const SizedBox(width: 10),
             _StatusCard(
-              title: 'Entregados',
+              title:
+                  AppLocalizations.of(context)?.translate('delivered') ??
+                  'Entregados',
               count: entregados,
               color: successColor,
             ),
@@ -220,17 +247,25 @@ class _AdminSellerHomeScreenState extends State<AdminSellerHomeScreen> {
     return Container(
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Center(
         child: Column(
           children: [
-            Icon(Icons.inbox_outlined, size: 64, color: Colors.grey[400]),
+            Icon(
+              Icons.inbox_outlined,
+              size: 64,
+              color: Theme.of(context).textTheme.bodySmall?.color,
+            ),
             const SizedBox(height: 16),
             Text(
-              'No hay pedidos activos',
-              style: TextStyle(color: Colors.grey[600], fontSize: 16),
+              AppLocalizations.of(context)?.translate('no_active_orders') ??
+                  'No hay pedidos activos',
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodyMedium?.color,
+                fontSize: 16,
+              ),
             ),
           ],
         ),
@@ -257,7 +292,7 @@ class _StatusCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -306,7 +341,7 @@ class _AdminOrderTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
@@ -319,17 +354,14 @@ class _AdminOrderTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              client,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              'Estado: $status',
-              overflow: TextOverflow.ellipsis,
-            ),
+            Text(client, overflow: TextOverflow.ellipsis),
+            Text('Estado: $status', overflow: TextOverflow.ellipsis),
           ],
         ),
-        trailing: const Icon(Icons.edit_note_outlined, color: Colors.grey),
+        trailing: Icon(
+          Icons.edit_note_outlined,
+          color: Theme.of(context).textTheme.bodySmall?.color,
+        ),
         onTap: onTap,
         isThreeLine: true,
       ),

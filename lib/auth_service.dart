@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 // ============================================================================
 // SERVICIO DE AUTENTICACIÓN
@@ -9,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // ============================================================================
 
 class AuthService {
-  static const String baseUrl = 'https://trasnportadoras.onrender.com';
+  static const String baseUrl = 'https://api-transportadoras-1.onrender.com';
   static const String _tokenKey = 'auth_token';
   static const String _userKey = 'user_data';
 
@@ -41,9 +42,19 @@ class AuthService {
         // Validar si el token sigue siendo válido
         final isValid = await _validateToken();
         if (!isValid) {
-          // Token inválido o expirado, limpiar sesión
-          await logout();
-          return false;
+          // Token expirado, pero NO borramos la sesión local.
+          // Mantenemos los datos del usuario para poder re-autenticar
+          // y para que el FCM token siga registrado en el backend.
+          print('⚠️ Token expirado pero sesión local mantenida');
+          // Intentar refrescar la sesión silenciosamente
+          final refreshed = await _tryRefreshToken();
+          if (!refreshed) {
+            // No se pudo refrescar, pero mantenemos datos locales
+            // El usuario seguirá recibiendo notificaciones FCM
+            // porque el token FCM está registrado en el backend
+            print('⚠️ No se pudo refrescar token, sesión local mantenida');
+          }
+          return true; // Reportar sesión como activa para cargar la app
         }
 
         return true; // Hay sesión guardada y válida
@@ -64,23 +75,81 @@ class AuthService {
 
     try {
       // Hacer una petición simple al backend para validar el token
-      final response = await http.get(
-        Uri.parse('$baseUrl/api/usuarios/me'),
-        headers: getAuthHeaders(),
-      ).timeout(const Duration(seconds: 5));
+      final response = await http
+          .get(Uri.parse('$baseUrl/api/usuarios/me'), headers: getAuthHeaders())
+          .timeout(const Duration(seconds: 10));
 
       // Si el token es válido, el servidor responde 200
       if (response.statusCode == 200) {
+        // Actualizar datos del usuario si el servidor devuelve info
+        try {
+          final data = jsonDecode(response.body);
+          if (data['usuario'] != null) {
+            _userData = data['usuario'];
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_userKey, jsonEncode(_userData));
+          }
+        } catch (_) {}
         return true;
       }
 
       // Si es 401 o 403, el token no es válido
       return false;
     } catch (e) {
-      // Si hay error de conexión, asumimos que el token podría ser válido
-      // pero no hay conexión
+      // Si hay error de conexión (servidor dormido de Render, sin internet, etc.)
+      // asumimos que el token podría ser válido
       print('Error al validar token: $e');
       return true; // Permitir uso offline
+    }
+  }
+
+  // ============================================================================
+  // REFRESCAR TOKEN - Intenta obtener un nuevo token sin pedir credenciales
+  // ============================================================================
+  Future<bool> _tryRefreshToken() async {
+    if (_token == null || _userData == null) return false;
+
+    try {
+      // Intentar refrescar el token usando el endpoint de refresh
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/auth/refresh'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_token',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['token'] != null) {
+          _token = data['token'];
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_tokenKey, _token!);
+          print('✅ Token refrescado exitosamente');
+          return true;
+        }
+      }
+
+      // Si el endpoint de refresh no existe (404) o falla,
+      // no hacemos nada — mantenemos la sesión local
+      return false;
+    } catch (e) {
+      print('Error al refrescar token: $e');
+      return false;
+    }
+  }
+
+  // ============================================================================
+  // RESTAURAR SESIÓN - Re-registra el token FCM al volver a abrir la app
+  // ============================================================================
+  Future<void> restoreSession() async {
+    if (_token != null && _userData != null) {
+      // Re-registrar el token FCM para asegurar que las notificaciones
+      // sigan llegando después de restaurar la sesión
+      await initializeFCMToken();
+      print('✅ Sesión restaurada y FCM token re-registrado');
     }
   }
 
@@ -91,23 +160,25 @@ class AuthService {
     try {
       print('🔐 Intentando login a: $baseUrl/api/auth/login');
 
-      final response = await http.post(
-        Uri.parse('$baseUrl/api/auth/login'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': email,
-          'password': password,
-        }),
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/auth/login'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email, 'password': password}),
+          )
+          .timeout(const Duration(seconds: 10));
 
       print('📡 Status Code: ${response.statusCode}');
-      print('📄 Response Body: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}');
+      print(
+        '📄 Response Body: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}',
+      );
 
       // Verificar si el backend está caído (503, 502, etc.)
       if (response.statusCode == 503 || response.statusCode == 502) {
         return {
           'success': false,
-          'error': 'El servidor está temporalmente fuera de servicio. Por favor espera 30 segundos e intenta de nuevo.',
+          'error':
+              'El servidor está temporalmente fuera de servicio. Por favor espera 30 segundos e intenta de nuevo.',
         };
       }
 
@@ -115,7 +186,8 @@ class AuthService {
       if (response.body.isEmpty) {
         return {
           'success': false,
-          'error': 'El servidor retornó una respuesta vacía. Verifica tu conexión a internet.',
+          'error':
+              'El servidor retornó una respuesta vacía. Verifica tu conexión a internet.',
         };
       }
 
@@ -123,7 +195,8 @@ class AuthService {
       if (response.body.trim().startsWith('<')) {
         return {
           'success': false,
-          'error': 'El servidor está teniendo problemas. Por favor intenta de nuevo en unos minutos.',
+          'error':
+              'El servidor está teniendo problemas. Por favor intenta de nuevo en unos minutos.',
         };
       }
 
@@ -135,7 +208,8 @@ class AuthService {
         print('❌ Error al decodificar JSON: $e');
         return {
           'success': false,
-          'error': 'Respuesta inválida del servidor. Por favor intenta de nuevo.',
+          'error':
+              'Respuesta inválida del servidor. Por favor intenta de nuevo.',
         };
       }
 
@@ -149,26 +223,29 @@ class AuthService {
         await prefs.setString(_userKey, jsonEncode(_userData));
 
         print('✅ Login exitoso');
-        return {
-          'success': true,
-          'usuario': _userData,
-        };
+
+        await initializeFCMToken();
+
+        return {'success': true, 'usuario': _userData};
       } else {
         return {
           'success': false,
-          'error': data['error'] ?? data['message'] ?? 'Credenciales incorrectas',
+          'error':
+              data['error'] ?? data['message'] ?? 'Credenciales incorrectas',
         };
       }
     } on TimeoutException {
       return {
         'success': false,
-        'error': 'Tiempo de espera agotado. El servidor tardó demasiado en responder. Intenta de nuevo.',
+        'error':
+            'Tiempo de espera agotado. El servidor tardó demasiado en responder. Intenta de nuevo.',
       };
     } catch (e) {
       print('❌ Error en login: $e');
       return {
         'success': false,
-        'error': 'No se pudo conectar con el servidor. Verifica tu conexión a internet.',
+        'error':
+            'No se pudo conectar con el servidor. Verifica tu conexión a internet.',
       };
     }
   }
@@ -186,19 +263,21 @@ class AuthService {
     String? direccion,
   }) async {
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/api/auth/register'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'nombre': nombre,
-          'email': email,
-          'username': username,
-          'password': password,
-          'telefono': telefono,
-          'ciudad': ciudad,
-          'direccion': direccion,
-        }),
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/auth/register'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'nombre': nombre,
+              'email': email,
+              'username': username,
+              'password': password,
+              'telefono': telefono,
+              'ciudad': ciudad,
+              'direccion': direccion,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
 
       final data = jsonDecode(response.body);
 
@@ -215,10 +294,7 @@ class AuthService {
         };
       }
     } catch (e) {
-      return {
-        'success': false,
-        'error': 'Error de conexión: ${e.toString()}',
-      };
+      return {'success': false, 'error': 'Error de conexión: ${e.toString()}'};
     }
   }
 
@@ -243,10 +319,32 @@ class AuthService {
   }
 
   // ============================================================================
-  // LOGOUT
+  // LOGOUT - Limpiar sesión y desregistrar token FCM del backend
   // ============================================================================
   Future<void> logout() async {
     try {
+      // Primero, limpiar el token FCM del backend para que este dispositivo
+      // ya NO reciba notificaciones de esta cuenta
+      if (_token != null && _userData != null) {
+        try {
+          await http
+              .put(
+                Uri.parse('$baseUrl/api/usuarios/${_userData!['id']}/fcm-token'),
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': 'Bearer $_token',
+                },
+                body: jsonEncode({'token_fcm': 'LOGGED_OUT'}),
+              )
+              .timeout(const Duration(seconds: 5));
+          print('✅ Token FCM desregistrado del backend');
+        } catch (e) {
+          // Si falla (sin conexión), no bloquear el logout
+          print('⚠️ No se pudo limpiar token FCM del backend: $e');
+        }
+      }
+
+      // Luego, limpiar datos locales
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_tokenKey);
       await prefs.remove(_userKey);
@@ -257,7 +355,43 @@ class AuthService {
       print('Error al cerrar sesión: $e');
     }
   }
+  // ============================================================================
+  // INICIALIZAR TOKEN FCM - Obtener token del dispositivo y enviarlo al backend
+  // ============================================================================
+  Future<void> initializeFCMToken() async {
+    try {
+      final messaging = FirebaseMessaging.instance;
 
+      // Solicitar permiso al usuario
+      NotificationSettings settings = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
+        
+        // Obtener el token FCM del dispositivo
+        String? fcmToken = await messaging.getToken();
+
+        if (fcmToken != null) {
+          print('📱 Token FCM obtenido: $fcmToken');
+          await updateFCMToken(fcmToken);
+        }
+
+        // Refrescar token automáticamente si cambia
+        messaging.onTokenRefresh.listen((newToken) {
+          print('🔄 Token FCM refrescado');
+          updateFCMToken(newToken);
+        });
+      } else {
+        print('⚠️ Permiso de notificaciones denegado');
+      }
+    } catch (e) {
+      print('Error al inicializar FCM token: $e');
+    }
+  }
   // ============================================================================
   // ACTUALIZAR TOKEN FCM (para notificaciones push)
   // ============================================================================
@@ -265,14 +399,16 @@ class AuthService {
     if (_token == null || _userData == null) return;
 
     try {
-      final response = await http.put(
-        Uri.parse('$baseUrl/api/usuarios/${_userData!['id']}/fcm-token'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_token',
-        },
-        body: jsonEncode({'token_fcm': fcmToken}),
-      ).timeout(const Duration(seconds: 5));
+      final response = await http
+          .put(
+            Uri.parse('$baseUrl/api/usuarios/${_userData!['id']}/fcm-token'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_token',
+            },
+            body: jsonEncode({'token_fcm': fcmToken}),
+          )
+          .timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
         print('✅ Token FCM actualizado correctamente');
@@ -309,10 +445,12 @@ class AuthService {
     if (_token == null) return false;
 
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/api/usuarios/${_userData!['id']}'),
-        headers: getAuthHeaders(),
-      ).timeout(const Duration(seconds: 5));
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/api/usuarios/${_userData!['id']}'),
+            headers: getAuthHeaders(),
+          )
+          .timeout(const Duration(seconds: 5));
 
       return response.statusCode == 200;
     } catch (e) {

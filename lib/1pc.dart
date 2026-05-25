@@ -64,7 +64,7 @@ class _ClientHomeScreen2State extends State<ClientHomeScreen2> {
           children: <Widget>[
             Text(
               'Hola, ${widget.usuario.nombres.split(' ')[0]}',
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: textColor),
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color),
             ),
             const SizedBox(height: 24),
 
@@ -84,9 +84,9 @@ class _ClientHomeScreen2State extends State<ClientHomeScreen2> {
               },
             ),
             const SizedBox(height: 40),
-            const Text(
+            Text(
               'Historial pedidos',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textColor),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color),
             ),
             const Divider(height: 20),
 
